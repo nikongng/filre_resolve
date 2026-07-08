@@ -15,6 +15,7 @@ dependencies:
   # Base de données locale
   # -----------------------------
   sqflite: ^2.3.0
+  sqflite_common_ffi: ^2.4.0
   path: ^1.8.3
   path_provider: ^2.1.1
 
@@ -29,6 +30,7 @@ dependencies:
   # Manipulation des PDF
   # -----------------------------
   syncfusion_flutter_pdf: ^30.2.7
+  syncfusion_flutter_pdfviewer: ^30.2.7
   pdf: ^3.11.3
   printing: ^5.14.2
   pdfx: ^2.9.2
@@ -77,12 +79,27 @@ dependencies:
   # Icônes
   # -----------------------------
   cupertino_icons: ^1.0.8
+  url_launcher: ^6.1.15
+  http: ^1.6.0
+  connectivity_plus: ^6.1.5
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
 
   flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/icons/app_icon.png
+    - assets/icons/dev.jpeg
+
+flutter_icons:
+  android: true
+  ios: true
+  image_path: "assets/icons/app_icon.png"
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: "assets/icons/app_icon.png"
+  remove_alpha: false

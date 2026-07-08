@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:path/path.dart' as path;
+import 'package:path_provider/path_provider.dart';
 import '../services/compression_service.dart';
 
 class CompressionScreen extends StatefulWidget {
@@ -15,7 +17,7 @@ class _CompressionScreenState extends State<CompressionScreen> {
   String? _compressedFilePath;
   int _originalSize = 0;
   int _compressedSize = 0;
-  
+
   bool _isProcessing = false;
   final CompressionService _service = CompressionService();
 
@@ -30,31 +32,53 @@ class _CompressionScreenState extends State<CompressionScreen> {
   }
 
   Future<void> _pickFile() async {
-    FilePickerResult? result = await FilePicker.platform.pickFiles(
-      type: FileType.custom, 
-      allowedExtensions: ['pdf']
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['pdf'],
+      withData: true,
     );
-    
-    if (result != null && result.files.single.path != null) {
-      final file = File(result.files.single.path!);
+
+    if (result == null) return;
+
+    final platformFile = result.files.single;
+    String? selectedPath = platformFile.path;
+
+    if (selectedPath == null && platformFile.bytes != null) {
+      final tempDir = await getTemporaryDirectory();
+      final tempFile = File('${tempDir.path}/${platformFile.name}');
+      await tempFile.writeAsBytes(platformFile.bytes!);
+      selectedPath = tempFile.path;
+    }
+
+    if (selectedPath != null) {
+      final file = File(selectedPath);
       final size = await file.length();
-      
       setState(() {
-        _selectedFilePath = file.path;
+        _selectedFilePath = selectedPath;
         _originalSize = size;
-        _compressedFilePath = null; // Réinitialise l'état précédent
+        _compressedFilePath = null;
         _compressedSize = 0;
       });
+    } else {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Impossible d’obtenir le chemin du fichier sélectionné.',
+          ),
+          backgroundColor: Colors.red,
+        ),
+      );
     }
   }
 
   Future<void> _compress() async {
     if (_selectedFilePath == null) return;
-    
+
     setState(() => _isProcessing = true);
-    
+
     final path = await _service.compressPdf(_selectedFilePath!);
-    
+
     if (path != null) {
       final compressedFile = File(path);
       final newSize = await compressedFile.length();
@@ -63,14 +87,18 @@ class _CompressionScreenState extends State<CompressionScreen> {
         _compressedSize = newSize;
       });
     }
-    
+
     setState(() => _isProcessing = false);
     if (!mounted) return;
-    
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(path != null ? 'Compression terminée !' : 'Erreur de compression'),
-      backgroundColor: path != null ? Colors.green : Colors.red,
-    ));
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          path != null ? 'Compression terminée !' : 'Erreur de compression',
+        ),
+        backgroundColor: path != null ? Colors.green : Colors.red,
+      ),
+    );
   }
 
   @override
@@ -82,28 +110,54 @@ class _CompressionScreenState extends State<CompressionScreen> {
         child: Column(
           children: [
             ListTile(
-              title: Text(_selectedFilePath?.split('/').last ?? 'Sélectionner un PDF'),
-              subtitle: _originalSize > 0 ? Text('Taille : ${_formatSize(_originalSize)}') : null,
-              trailing: IconButton(
-                onPressed: _pickFile, 
-                icon: const Icon(Icons.picture_as_pdf)
+              title: Text(
+                _selectedFilePath != null
+                    ? path.basename(_selectedFilePath!)
+                    : 'Sélectionner un PDF',
               ),
+              subtitle: _originalSize > 0
+                  ? Text('Taille : ${_formatSize(_originalSize)}')
+                  : const Text('Aucun fichier sélectionné'),
+              trailing: IconButton(
+                onPressed: _pickFile,
+                icon: const Icon(Icons.folder_open),
+              ),
+              onTap: _pickFile,
               tileColor: Theme.of(context).colorScheme.surfaceContainer,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: _pickFile,
+              icon: const Icon(Icons.upload_file),
+              label: const Text('Choisir un PDF'),
             ),
             const SizedBox(height: 20),
-            
+
             if (_selectedFilePath != null)
               FilledButton.icon(
                 onPressed: _isProcessing ? null : _compress,
-                icon: _isProcessing 
-                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                  : const Icon(Icons.compress),
-                label: Text(_isProcessing ? 'Compression en cours...' : 'Compresser le fichier'),
+                icon: _isProcessing
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.compress),
+                label: Text(
+                  _isProcessing
+                      ? 'Compression en cours...'
+                      : 'Compresser le fichier',
+                ),
               ),
-              
+
             const SizedBox(height: 20),
-            
+
             if (_compressedFilePath != null)
               Card(
                 color: Colors.green.shade50,
@@ -111,35 +165,55 @@ class _CompressionScreenState extends State<CompressionScreen> {
                   padding: const EdgeInsets.all(16.0),
                   child: Column(
                     children: [
-                      const Icon(Icons.check_circle, color: Colors.green, size: 48),
+                      const Icon(
+                        Icons.check_circle,
+                        color: Colors.green,
+                        size: 48,
+                      ),
                       const SizedBox(height: 10),
-                      const Text('PDF réduit avec succès !', style: TextStyle(fontWeight: FontWeight.bold)),
+                      const Text(
+                        'PDF réduit avec succès !',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
                       const SizedBox(height: 10),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: [
                           Column(
                             children: [
-                              const Text('Avant', style: TextStyle(color: Colors.grey)),
-                              Text(_formatSize(_originalSize), style: const TextStyle(fontSize: 18)),
+                              const Text(
+                                'Avant',
+                                style: TextStyle(color: Colors.grey),
+                              ),
+                              Text(
+                                _formatSize(_originalSize),
+                                style: const TextStyle(fontSize: 18),
+                              ),
                             ],
                           ),
                           const Icon(Icons.arrow_forward),
                           Column(
                             children: [
-                              const Text('Après', style: TextStyle(color: Colors.grey)),
+                              const Text(
+                                'Après',
+                                style: TextStyle(color: Colors.grey),
+                              ),
                               Text(
-                                _formatSize(_compressedSize), 
-                                style: const TextStyle(fontSize: 18, color: Colors.green, fontWeight: FontWeight.bold)
+                                _formatSize(_compressedSize),
+                                style: const TextStyle(
+                                  fontSize: 18,
+                                  color: Colors.green,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ],
                           ),
                         ],
-                      )
+                      ),
                     ],
                   ),
                 ),
-              )
+              ),
           ],
         ),
       ),

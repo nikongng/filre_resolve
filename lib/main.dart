@@ -14,7 +14,7 @@ class PdfToolsApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'PDF Tools',
+      title: 'File Resolve',
       debugShowCheckedModeBanner: false,
       // Configuration du thème clair
       theme: ThemeData(
