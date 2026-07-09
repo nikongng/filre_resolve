@@ -1,4 +1,10 @@
 {
   "version": "1.0.0+1",
-  "url": "https://nikongng.github.io/filre_resolve/file_resolve_1.0.0.apk"
+  "url": "https://nikongng.github.io/filre_resolve/file_resolve_1.0.0.apk",
+  "notes": "Première version de File Resolve avec les outils PDF principaux.",
+  "platforms": {
+    "android": "https://nikongng.github.io/filre_resolve/file_resolve_1.0.0.apk",
+    "windows": "https://nikongng.github.io/filre_resolve/file_resolve_1.0.0.exe",
+    "web": "https://nikongng.github.io/filre_resolve/"
+  }
 }

@@ -107,8 +107,9 @@ class HomeScreen extends StatelessWidget {
     final screenWidth = MediaQuery.of(context).size.width;
 
     int crossAxisCount = 2; 
-    if (screenWidth > 1200) crossAxisCount = 5;
-    else if (screenWidth > 900) crossAxisCount = 4;
+    if (screenWidth > 1200) {
+      crossAxisCount = 5;
+    } else if (screenWidth > 900) crossAxisCount = 4;
     else if (screenWidth > 600) crossAxisCount = 3;
 
     return Scaffold(
@@ -223,21 +224,42 @@ class HomeScreen extends StatelessWidget {
       _showAlert(context, 'Hors ligne', 'Aucune connexion Internet.');
       return;
     }
+
     showDialog(context: context, barrierDismissible: false, builder: (_) => const Center(child: CircularProgressIndicator()));
+
     try {
-      final resp = await http.get(Uri.parse(_updateCheckUrl)).timeout(const Duration(seconds: 6));
+      final resp = await http.get(Uri.parse(_updateCheckUrl)).timeout(const Duration(seconds: 8));
       Navigator.pop(context);
-      if (resp.statusCode == 200) {
-        final data = jsonDecode(resp.body) as Map<String, dynamic>;
-        final latest = data['version'] as String?;
-        final url = data['url'] as String?;
-        if (latest != null && _isVersionGreater(latest, _currentVersion)) {
-          _showUpdateAvailable(context, latest, url);
-        } else {
-          _showAlert(context, 'Mise à jour', 'Votre application est à jour.');
-        }
+
+      if (resp.statusCode != 200) {
+        _showAlert(context, 'Erreur', 'Le fichier de mise à jour est introuvable sur GitHub Pages.');
+        return;
+      }
+
+      final body = resp.body.trim();
+      if (body.isEmpty) {
+        _showAlert(context, 'Erreur', 'Le fichier update.json est vide.');
+        return;
+      }
+
+      final data = jsonDecode(body);
+      if (data is! Map<String, dynamic>) {
+        _showAlert(context, 'Erreur', 'Le fichier update.json a un format invalide.');
+        return;
+      }
+
+      final latest = data['version'] as String?;
+      final url = data['url'] as String?;
+
+      if (latest == null || latest.isEmpty) {
+        _showAlert(context, 'Erreur', 'Le fichier update.json ne contient pas de version valide.');
+        return;
+      }
+
+      if (_isVersionGreater(latest, _currentVersion)) {
+        _showUpdateAvailable(context, latest, url);
       } else {
-        _showAlert(context, 'Erreur', 'Impossible de vérifier les mises à jour.');
+        _showAlert(context, 'Mise à jour', 'Votre application est à jour.');
       }
     } catch (e) {
       Navigator.pop(context);
@@ -273,11 +295,14 @@ class HomeScreen extends StatelessWidget {
   }
 
   void _showUpdateAvailable(BuildContext context, String latest, String? url) {
+    final platformLabel = _getPlatformLabel();
+    final downloadLabel = url != null ? 'Télécharger la mise à jour ($platformLabel)' : 'Voir les détails';
+
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Mise à jour disponible'),
-        content: Text('Version $latest est disponible.'),
+        content: Text('Version $latest est disponible pour $platformLabel.'),
         actions: [
           if (url != null)
             TextButton(
@@ -285,12 +310,16 @@ class HomeScreen extends StatelessWidget {
                 Navigator.pop(context);
                 await launchUrl(Uri.parse(url));
               },
-              child: const Text('Télécharger'),
+              child: Text(downloadLabel),
             ),
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Fermer')),
         ],
       ),
     );
+  }
+
+  String _getPlatformLabel() {
+    return 'Android / Windows / Web';
   }
 }
 
@@ -320,7 +349,7 @@ class _AnimatedActionCardState extends State<AnimatedActionCard> {
         curve: Curves.easeOutCubic,
         child: Card(
           elevation: _isHovered ? 8 : 0,
-          shadowColor: widget.color.withOpacity(0.3),
+          shadowColor: widget.color.withValues(alpha: 0.3),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
             side: BorderSide(
@@ -332,8 +361,8 @@ class _AnimatedActionCardState extends State<AnimatedActionCard> {
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: widget.onTap,
-            hoverColor: widget.color.withOpacity(0.05),
-            splashColor: widget.color.withOpacity(0.1),
+            hoverColor: widget.color.withValues(alpha: 0.05),
+            splashColor: widget.color.withValues(alpha: 0.1),
             child: Padding(
               padding: const EdgeInsets.all(12.0),
               child: Column(
@@ -342,7 +371,7 @@ class _AnimatedActionCardState extends State<AnimatedActionCard> {
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: widget.color.withOpacity(0.1),
+                      color: widget.color.withValues(alpha: 0.1),
                       shape: BoxShape.circle,
                     ),
                     child: Icon(widget.icon, size: 32, color: widget.color),
