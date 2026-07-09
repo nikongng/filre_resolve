@@ -5,6 +5,9 @@ import 'dart:math' as Math;
 import 'package:http/http.dart' as http;
 import 'package:connectivity_plus/connectivity_plus.dart' as connectivity_plus;
 import 'package:url_launcher/url_launcher.dart';
+import 'package:provider/provider.dart';
+import '../providers/theme_provider.dart';
+
 import 'merge_pdf_screen.dart';
 import 'image_to_pdf_screen.dart';
 import 'pdf_to_image_screen.dart';
@@ -16,14 +19,63 @@ import 'compression_screen.dart';
 import 'history_screen.dart';
 import 'pdf_viewer_screen.dart';
 import 'scanner_screen.dart';
-import 'pdf_compare_screen.dart'; // Import ajouté
+import 'pdf_compare_screen.dart';
 import 'about_screen.dart';
-import 'pdf_selection_menu.dart'; 
+import 'pdf_selection_menu.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
-  /// Fonction pour sélectionner deux fichiers et naviguer vers l'écran de comparaison
+  void _showThemeDialog(BuildContext context) {
+    final themeProv = Provider.of<ThemeProvider>(context, listen: false);
+    ThemeMode selected = themeProv.mode;
+
+    showDialog(
+      context: context,
+      builder: (context) => StatefulBuilder(builder: (context, setState) {
+        return AlertDialog(
+          title: const Text('Choix du thème'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              RadioListTile<ThemeMode>(
+                title: const Text('Système'),
+                value: ThemeMode.system,
+                groupValue: selected,
+                onChanged: (v) async {
+                  if (v == null) return;
+                  setState(() => selected = v);
+                  await themeProv.setMode(v);
+                },
+              ),
+              RadioListTile<ThemeMode>(
+                title: const Text('Clair'),
+                value: ThemeMode.light,
+                groupValue: selected,
+                onChanged: (v) async {
+                  if (v == null) return;
+                  setState(() => selected = v);
+                  await themeProv.setMode(v);
+                },
+              ),
+              RadioListTile<ThemeMode>(
+                title: const Text('Sombre'),
+                value: ThemeMode.dark,
+                groupValue: selected,
+                onChanged: (v) async {
+                  if (v == null) return;
+                  setState(() => selected = v);
+                  await themeProv.setMode(v);
+                },
+              ),
+            ],
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Fermer'))],
+        );
+      }),
+    );
+  }
+
   Future<void> _pickFilesAndCompare(BuildContext context) async {
     FilePickerResult? result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
@@ -52,26 +104,25 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.of(context).size.width;
+
+    int crossAxisCount = 2; 
+    if (screenWidth > 1200) crossAxisCount = 5;
+    else if (screenWidth > 900) crossAxisCount = 4;
+    else if (screenWidth > 600) crossAxisCount = 3;
+
     return Scaffold(
       drawer: Drawer(
         child: ListView(
           padding: EdgeInsets.zero,
           children: [
             DrawerHeader(
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primary,
-              ),
-              child: Row(
+              decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary),
+              child: const Row(
                 children: [
-                  Image.asset('assets/icons/app_icon.png', width: 48, height: 48),
-                  const SizedBox(width: 16),
-                  Text(
-                    'File Resolve',
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                        ),
-                  ),
+                  Icon(Icons.picture_as_pdf, size: 48, color: Colors.white),
+                  SizedBox(width: 16),
+                  Text('File Resolve', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
                 ],
               ),
             ),
@@ -80,10 +131,7 @@ class HomeScreen extends StatelessWidget {
               title: const Text('À propos'),
               onTap: () {
                 Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context) => const AboutScreen()),
-                );
+                Navigator.push(context, MaterialPageRoute(builder: (context) => const AboutScreen()));
               },
             ),
             ListTile(
@@ -99,10 +147,22 @@ class HomeScreen extends StatelessWidget {
               title: const Text('Historique'),
               onTap: () {
                 Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context) => const HistoryScreen()),
-                );
+                Navigator.push(context, MaterialPageRoute(builder: (context) => const HistoryScreen()));
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.brightness_6),
+              title: const Text('Thème'),
+              subtitle: Text(
+                Provider.of<ThemeProvider>(context).mode == ThemeMode.light
+                    ? 'Clair'
+                    : Provider.of<ThemeProvider>(context).mode == ThemeMode.dark
+                        ? 'Sombre'
+                        : 'Système',
+              ),
+              onTap: () {
+                Navigator.pop(context);
+                _showThemeDialog(context);
               },
             ),
           ],
@@ -115,63 +175,32 @@ class HomeScreen extends StatelessWidget {
               builder: (context) => IconButton(
                 icon: const Icon(Icons.menu),
                 onPressed: () => Scaffold.of(context).openDrawer(),
-                tooltip: 'Menu',
               ),
             ),
-            title: Row(
-              children: [
-                Image(
-                  image: AssetImage('assets/icons/app_icon.png'),
-                  width: 36,
-                  height: 36,
-                ),
-                const SizedBox(width: 12),
-                const Text('File Resolve', style: TextStyle(fontWeight: FontWeight.bold)),
-              ],
-            ),
+            title: const Text('File Resolve', style: TextStyle(fontWeight: FontWeight.bold)),
           ),
           SliverPadding(
-            padding: const EdgeInsets.all(16.0),
+            padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 24.0),
             sliver: SliverGrid(
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: crossAxisCount,
                 crossAxisSpacing: 16.0,
                 mainAxisSpacing: 16.0,
-                childAspectRatio: 1.1,
+                childAspectRatio: screenWidth > 600 ? 1.15 : 1.05,
               ),
               delegate: SliverChildListDelegate([
-                _buildActionCard(context, 'Lecteur', Icons.menu_book, Colors.redAccent, 
-                    () => Navigator.push(context, MaterialPageRoute(builder: (context) => const PdfViewerScreen()))),
-                _buildActionCard(context, 'Comparer', Icons.compare, Colors.deepOrange, 
-                    () => _pickFilesAndCompare(context)),
-                _buildActionCard(context, 'Fusionner', Icons.library_books, Colors.blue, 
-                    () => Navigator.push(context, MaterialPageRoute(builder: (context) => const MergePdfScreen()))),
-                _buildActionCard(context, 'Image → PDF', Icons.image, Colors.green, 
-                    () => Navigator.push(context, MaterialPageRoute(builder: (context) => const ImageToPdfScreen()))),
-                _buildActionCard(context, 'PDF → Image', Icons.burst_mode, Colors.orange, 
-                    () => Navigator.push(context, MaterialPageRoute(builder: (context) => const PdfToImageScreen()))),
-                _buildActionCard(context, 'Scanner', Icons.document_scanner, Colors.purple, 
-                    () => Navigator.push(context, MaterialPageRoute(builder: (context) => const ScannerScreen()))),
-                _buildActionCard(context, 'Protéger', Icons.lock, Colors.red, 
-                    () => Navigator.push(context, MaterialPageRoute(builder: (context) => const SecurityScreen()))),
-                _buildActionCard(context, 'OCR (Copier du texte dans une image)', Icons.text_format, Colors.indigo, 
-                    () => Navigator.push(context, MaterialPageRoute(builder: (context) => const OcrScreen()))),
-                _buildActionCard(context, 'Rotation', Icons.rotate_right, Colors.brown, 
-                    () => Navigator.push(context, MaterialPageRoute(builder: (context) => const RotationScreen()))),
-                _buildActionCard(context, 'Numérotation', Icons.numbers, Colors.deepPurple, 
-                    () => Navigator.push(context, MaterialPageRoute(builder: (context) => const NumberingScreen()))),
-                _buildActionCard(context, 'Compresser', Icons.compress, Colors.teal, 
-                    () => Navigator.push(context, MaterialPageRoute(builder: (context) => const CompressionScreen()))),
-                             _buildActionCard(
-                  context, 
-                  'Modifier un fichier pdf', 
-                  Icons.edit_document, 
-                  Colors.blueAccent, 
-                  () => Navigator.push(
-                    context, 
-                    MaterialPageRoute(builder: (context) => const PdfSelectionMenu())
-                  )
-                ),
+                AnimatedActionCard('Lecteur', Icons.menu_book, Colors.redAccent, () => Navigator.push(context, MaterialPageRoute(builder: (context) => const PdfViewerScreen()))),
+                AnimatedActionCard('Comparer', Icons.compare, Colors.deepOrange, () => _pickFilesAndCompare(context)),
+                AnimatedActionCard('Fusionner', Icons.library_books, Colors.blue, () => Navigator.push(context, MaterialPageRoute(builder: (context) => const MergePdfScreen()))),
+                AnimatedActionCard('Image → PDF', Icons.image, Colors.green, () => Navigator.push(context, MaterialPageRoute(builder: (context) => const ImageToPdfScreen()))),
+                AnimatedActionCard('PDF → Image', Icons.burst_mode, Colors.orange, () => Navigator.push(context, MaterialPageRoute(builder: (context) => const PdfToImageScreen()))),
+                AnimatedActionCard('Scanner', Icons.document_scanner, Colors.purple, () => Navigator.push(context, MaterialPageRoute(builder: (context) => const ScannerScreen()))),
+                AnimatedActionCard('Protéger', Icons.lock, Colors.red, () => Navigator.push(context, MaterialPageRoute(builder: (context) => const SecurityScreen()))),
+                AnimatedActionCard('OCR (Copier du texte)', Icons.text_format, Colors.indigo, () => Navigator.push(context, MaterialPageRoute(builder: (context) => const OcrScreen()))),
+                AnimatedActionCard('Rotation', Icons.rotate_right, Colors.brown, () => Navigator.push(context, MaterialPageRoute(builder: (context) => const RotationScreen()))),
+                AnimatedActionCard('Numérotation', Icons.numbers, Colors.deepPurple, () => Navigator.push(context, MaterialPageRoute(builder: (context) => const NumberingScreen()))),
+                AnimatedActionCard('Compresser', Icons.compress, Colors.teal, () => Navigator.push(context, MaterialPageRoute(builder: (context) => const CompressionScreen()))),
+                AnimatedActionCard('Modifier', Icons.edit_document, Colors.blueAccent, () => Navigator.push(context, MaterialPageRoute(builder: (context) => const PdfSelectionMenu()))),
               ]),
             ),
           ),
@@ -180,46 +209,24 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildActionCard(BuildContext context, String title, IconData icon, Color color, VoidCallback onTap) {
-    return Card(
-      elevation: 2,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 40, color: color),
-            const SizedBox(height: 8),
-            Text(title, style: const TextStyle(fontWeight: FontWeight.w600))
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ---------- Update checking ----------
   static const String _currentVersion = '1.0.0+1';
-  // Put a real update JSON URL here. Expected JSON: { "version": "1.0.1+0", "url": "https://.../download" }
-  static const String _updateCheckUrl = 'https://example.com/file_resolve_update.json';
+  static const String _updateCheckUrl = 'https://nikongng.github.io/filre_resolve/update.json';
 
   Future<void> _checkForUpdates(BuildContext context) async {
-    final connectivity = await connectivity_plus.Connectivity().checkConnectivity();
-    if (connectivity == connectivity_plus.ConnectivityResult.none) {
-      _showAlert(context, 'Hors ligne', 'Aucune connexion Internet. Impossible de vérifier les mises à jour.');
+    if (_updateCheckUrl.contains('example.com')) {
+      _showAlert(context, 'Mise à jour', 'La vérification des mises à jour n’est pas configurée pour cette application.');
       return;
     }
 
-    // show loading
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => const Center(child: CircularProgressIndicator()),
-    );
-
+    final connectivity = await connectivity_plus.Connectivity().checkConnectivity();
+    if (connectivity == connectivity_plus.ConnectivityResult.none) {
+      _showAlert(context, 'Hors ligne', 'Aucune connexion Internet.');
+      return;
+    }
+    showDialog(context: context, barrierDismissible: false, builder: (_) => const Center(child: CircularProgressIndicator()));
     try {
       final resp = await http.get(Uri.parse(_updateCheckUrl)).timeout(const Duration(seconds: 6));
-      Navigator.pop(context); // close loading
+      Navigator.pop(context);
       if (resp.statusCode == 200) {
         final data = jsonDecode(resp.body) as Map<String, dynamic>;
         final latest = data['version'] as String?;
@@ -227,10 +234,10 @@ class HomeScreen extends StatelessWidget {
         if (latest != null && _isVersionGreater(latest, _currentVersion)) {
           _showUpdateAvailable(context, latest, url);
         } else {
-          _showAlert(context, 'Mise à jour', 'Votre application est à jour ($_currentVersion).');
+          _showAlert(context, 'Mise à jour', 'Votre application est à jour.');
         }
       } else {
-        _showAlert(context, 'Erreur', 'Impossible de vérifier les mises à jour (code ${resp.statusCode}).');
+        _showAlert(context, 'Erreur', 'Impossible de vérifier les mises à jour.');
       }
     } catch (e) {
       Navigator.pop(context);
@@ -250,13 +257,8 @@ class HomeScreen extends StatelessWidget {
         if (r > l) return true;
         if (r < l) return false;
       }
-      // if version numbers equal, compare build number after + if present
-      final rBuild = int.tryParse(remote.split('+').length > 1 ? remote.split('+')[1] : '0') ?? 0;
-      final lBuild = int.tryParse(local.split('+').length > 1 ? local.split('+')[1] : '0') ?? 0;
-      return rBuild > lBuild;
-    } catch (_) {
-      return remote != local;
-    }
+      return false;
+    } catch (_) { return remote != local; }
   }
 
   void _showAlert(BuildContext context, String title, String message) {
@@ -265,9 +267,7 @@ class HomeScreen extends StatelessWidget {
       builder: (context) => AlertDialog(
         title: Text(title),
         content: Text(message),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Fermer')),
-        ],
+        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Fermer'))],
       ),
     );
   }
@@ -277,21 +277,93 @@ class HomeScreen extends StatelessWidget {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Mise à jour disponible'),
-        content: Text('Version $latest est disponible. Voulez-vous la télécharger ?'),
+        content: Text('Version $latest est disponible.'),
         actions: [
           if (url != null)
             TextButton(
               onPressed: () async {
                 Navigator.pop(context);
-                final uri = Uri.parse(url);
-                if (!await launchUrl(uri)) {
-                  _showAlert(context, 'Erreur', 'Impossible d\'ouvrir le lien de téléchargement.');
-                }
+                await launchUrl(Uri.parse(url));
               },
               child: const Text('Télécharger'),
             ),
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Fermer')),
         ],
+      ),
+    );
+  }
+}
+
+class AnimatedActionCard extends StatefulWidget {
+  final String title;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+
+  const AnimatedActionCard(this.title, this.icon, this.color, this.onTap, {super.key});
+
+  @override
+  State<AnimatedActionCard> createState() => _AnimatedActionCardState();
+}
+
+class _AnimatedActionCardState extends State<AnimatedActionCard> {
+  bool _isHovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      onEnter: (_) => setState(() => _isHovered = true),
+      onExit: (_) => setState(() => _isHovered = false),
+      child: AnimatedScale(
+        scale: _isHovered ? 1.05 : 1.0,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        child: Card(
+          elevation: _isHovered ? 8 : 0,
+          shadowColor: widget.color.withOpacity(0.3),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(
+              color: _isHovered ? widget.color : Colors.grey.shade200, 
+              width: _isHovered ? 2 : 1.5
+            ),
+          ),
+          color: Theme.of(context).cardColor,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: widget.onTap,
+            hoverColor: widget.color.withOpacity(0.05),
+            splashColor: widget.color.withOpacity(0.1),
+            child: Padding(
+              padding: const EdgeInsets.all(12.0),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: widget.color.withOpacity(0.1),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(widget.icon, size: 32, color: widget.color),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    widget.title,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600, 
+                      fontSize: 14, 
+                      color: _isHovered ? widget.color : (Theme.of(context).textTheme.bodyMedium?.color ?? Colors.black87),
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  )
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
