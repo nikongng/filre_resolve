@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <flutter/dart_project.h>
 #include <flutter/flutter_view_controller.h>
 #include <windows.h>
@@ -22,7 +23,20 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   std::vector<std::string> command_line_arguments =
       GetCommandLineArguments();
 
-  project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
+  std::vector<std::string> dart_args;
+  for (const auto& arg : command_line_arguments) {
+    if (arg.rfind("--file=", 0) == 0 || arg.rfind("--file", 0) == 0 ||
+        arg.rfind("file://", 0) == 0 ||
+        arg.size() >= 4 && arg.substr(arg.size() - 4) == ".pdf") {
+      dart_args.push_back(arg);
+    }
+  }
+
+  if (!dart_args.empty()) {
+    project.set_dart_entrypoint_arguments(std::move(dart_args));
+  } else {
+    project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
+  }
 
   FlutterWindow window(project);
   Win32Window::Point origin(10, 10);

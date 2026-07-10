@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'dart:convert';
@@ -249,7 +250,7 @@ class HomeScreen extends StatelessWidget {
       }
 
       final latest = data['version'] as String?;
-      final url = data['url'] as String?;
+      final url = _resolvePlatformDownloadUrl(data);
 
       if (latest == null || latest.isEmpty) {
         _showAlert(context, 'Erreur', 'Le fichier update.json ne contient pas de version valide.');
@@ -320,6 +321,32 @@ class HomeScreen extends StatelessWidget {
 
   String _getPlatformLabel() {
     return 'Android / Windows / Web';
+  }
+
+  String? _resolvePlatformDownloadUrl(Map<String, dynamic> data) {
+    final platforms = data['platforms'];
+    if (platforms is Map<String, dynamic>) {
+      final platformKey = _getCurrentPlatformKey();
+      final platformUrl = platforms[platformKey];
+      if (platformUrl is String && platformUrl.isNotEmpty) {
+        return platformUrl;
+      }
+    }
+
+    final fallbackUrl = data['url'];
+    return fallbackUrl is String && fallbackUrl.isNotEmpty ? fallbackUrl : null;
+  }
+
+  String _getCurrentPlatformKey() {
+    if (kIsWeb) {
+      return 'web';
+    }
+
+    if (defaultTargetPlatform == TargetPlatform.windows) {
+      return 'windows';
+    }
+
+    return 'android';
   }
 }
 
