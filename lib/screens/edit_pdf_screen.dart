@@ -70,7 +70,7 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
   double _scale = 1;
 
 
-  int _pageIndex = 0;
+  final int _pageIndex = 0;
 
 
 
@@ -144,8 +144,9 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
   Future<void> _extractText() async {
 
 
-    if(_pdfBytes == null)
+    if(_pdfBytes == null) {
       return;
+    }
 
 
 
@@ -207,8 +208,9 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
       ){
 
 
-    if(_pageSize == null)
+    if(_pageSize == null) {
       return null;
+    }
 
 
 
@@ -328,8 +330,9 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
 
 
     if(_pdfBytes == null ||
-        _selectedStyle == null)
+        _selectedStyle == null) {
       return;
+    }
 
 
 
@@ -452,8 +455,9 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
 
 
     if(_pdfPath == null ||
-        _selectedStyle == null)
+        _selectedStyle == null) {
       return;
+    }
 
 
 
@@ -493,8 +497,9 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
 
 
 
-    if(!mounted)
+    if(!mounted) {
       return;
+    }
 
 
 

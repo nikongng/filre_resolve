@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
@@ -8,7 +7,6 @@ import 'package:syncfusion_flutter_pdf/pdf.dart' as sync_pdf;
 import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
 import 'package:pdfx/pdfx.dart' as px;
-import 'package:connectivity_plus/connectivity_plus.dart';
 import '../ai/ai_assistant_console.dart';
 
 class PdfViewerScreen extends StatefulWidget {
@@ -321,8 +319,11 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
               icon: Icon(_isSearching ? Icons.close : Icons.search),
               tooltip: "Rechercher",
               onPressed: () {
-                if (_isSearching) _closeSearch();
-                else setState(() => _isSearching = true);
+                if (_isSearching) {
+                  _closeSearch();
+                } else {
+                  setState(() => _isSearching = true);
+                }
               },
             ),
             if (_pdfPath != null && !_isSearching)
@@ -370,7 +371,7 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
                                             fit: BoxFit.cover,
                                           )
                                         : Container(
-                                            color: Theme.of(context).colorScheme.surfaceVariant,
+                                            color: Theme.of(context).colorScheme.surfaceContainerHighest,
                                             child: const Center(child: CircularProgressIndicator()),
                                           ),
                                   ),
@@ -589,13 +590,13 @@ class _AdvancedPrintConsoleState extends State<AdvancedPrintConsole> {
             _section("Mise en page", Row(
               children: [
                 Expanded(child: DropdownButtonFormField(
-                  value: _size,
+                  initialValue: _size,
                   items: ["A4", "Letter", "Legal"].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
                   onChanged: (v) => setState(() => _size = v!),
                 )),
                 const SizedBox(width: 10),
                 Expanded(child: DropdownButtonFormField(
-                  value: _orientation,
+                  initialValue: _orientation,
                   items: const [
                     DropdownMenuItem(value: "portrait", child: Text("Portrait")),
                     DropdownMenuItem(value: "landscape", child: Text("Paysage")),
@@ -609,7 +610,7 @@ class _AdvancedPrintConsoleState extends State<AdvancedPrintConsole> {
               children: [
                 SwitchListTile(title: const Text("Aperçu en couleur"), value: _color, onChanged: (v) => setState(() => _color = v)),
                 DropdownButtonFormField(
-                  value: _quality,
+                  initialValue: _quality,
                   items: const [
                     DropdownMenuItem(value: "draft", child: Text("Brouillon")),
                     DropdownMenuItem(value: "standard", child: Text("Standard")),

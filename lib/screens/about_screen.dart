@@ -171,7 +171,7 @@ class AboutScreen extends StatelessWidget {
             Card(
               elevation: 0,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              color: colorScheme.surfaceVariant,
+              color: colorScheme.surfaceContainerHighest,
               child: Padding(
                 padding: const EdgeInsets.all(16.0),
                 child: Row(
@@ -212,7 +212,7 @@ class AboutScreen extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: colorScheme.primaryContainer.withOpacity(0.18),
+        color: colorScheme.primaryContainer.withValues(alpha: 0.18),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(

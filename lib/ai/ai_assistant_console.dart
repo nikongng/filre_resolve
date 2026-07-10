@@ -33,7 +33,7 @@ class _AIAssistantConsoleState extends State<AIAssistantConsole> {
   bool _loading = true;
   bool _online = false;
   // Force des réponses longues et structurées (utile si l'utilisateur veut des synthèses complètes)
-  bool _forceVerboseResponses = true;
+  final bool _forceVerboseResponses = true;
   bool _autoContinuationAttempted = false;
   String _pdfText = "";
   final Map<int, String> _pagesText = {};
@@ -131,8 +131,9 @@ class _AIAssistantConsoleState extends State<AIAssistantConsole> {
       final wordCount = _pdfText.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length;
       
       String density = "léger";
-      if (wordCount > 5000) density = "très dense et technique";
-      else if (wordCount > 1500) density = "modérément structuré";
+      if (wordCount > 5000) {
+        density = "très dense et technique";
+      } else if (wordCount > 1500) density = "modérément structuré";
 
       return "📊 Voici mon analyse globale de ce document :\n\n"
           "• Il comporte $pageCount pages pour environ $wordCount mots.\n"
@@ -242,7 +243,7 @@ class _AIAssistantConsoleState extends State<AIAssistantConsole> {
             : cleanText;
 
         return "📖 Page $targetPageNum (Affichée à l'écran) :\n\n"
-            "${preview.isNotEmpty ? '\"$preview\"' : '_Cette page semble vide ou ne contient que des images._'}";
+            "${preview.isNotEmpty ? '"$preview"' : '_Cette page semble vide ou ne contient que des images._'}";
       }
     }
 
@@ -303,7 +304,7 @@ class _AIAssistantConsoleState extends State<AIAssistantConsole> {
           } catch (networkError) {
             debugPrint("Erreur réseau Gemini détectée : $networkError");
             setState(() => _online = false); // On bascule de force en hors-ligne
-            answer = "🌐 Impossible de joindre l'IA (problème réseau). Basculement en mode local :\n\n" + _searchOffline(question);
+            answer = "🌐 Impossible de joindre l'IA (problème réseau). Basculement en mode local :\n\n${_searchOffline(question)}";
           }
         } else {
           answer = _searchOffline(question);
@@ -368,7 +369,7 @@ class _AIAssistantConsoleState extends State<AIAssistantConsole> {
 
     String excerpt(int maxChars) {
       final clean = text.trim();
-      return clean.isEmpty ? '' : (clean.length <= maxChars ? clean : clean.substring(0, maxChars) + '...');
+      return clean.isEmpty ? '' : (clean.length <= maxChars ? clean : '${clean.substring(0, maxChars)}...');
     }
 
     String findFirstMatch(List<RegExp> patterns, {int maxLen = 300}) {
@@ -378,7 +379,7 @@ class _AIAssistantConsoleState extends State<AIAssistantConsole> {
           final start = (m.start - 120).clamp(0, text.length);
           final end = (m.end + 240).clamp(0, text.length);
           final s = text.substring(start, end).replaceAll('\n', ' ').trim();
-          return s.length <= maxLen ? s : s.substring(0, maxLen) + '...';
+          return s.length <= maxLen ? s : '${s.substring(0, maxLen)}...';
         }
       }
       return '';
@@ -443,7 +444,7 @@ class _AIAssistantConsoleState extends State<AIAssistantConsole> {
 
     // Extrait utile
     if (titleOrAbstract.isNotEmpty) {
-      buffer.writeln("EXTRAIT UTILE (début/abstract) :\n${titleOrAbstract}\n");
+      buffer.writeln("EXTRAIT UTILE (début/abstract) :\n$titleOrAbstract\n");
     }
 
     buffer.writeln("QUESTIONS PROBABLES (exemples) :\n- Préparez des réponses courtes pour les questions sur la méthode, la robustesse, les limites et la reproductibilité.");
@@ -621,8 +622,7 @@ class _AIAssistantConsoleState extends State<AIAssistantConsole> {
       });
     }
 
-    return "📝 Résumé automatique du document (Mode Hors-ligne)\n\n" +
-        summaryPoints.map((p) => "• $p").join("\n\n");
+    return "📝 Résumé automatique du document (Mode Hors-ligne)\n\n${summaryPoints.map((p) => "• $p").join("\n\n")}";
   }
 
   bool _isTextTruncated(String text) {
@@ -714,8 +714,7 @@ class _AIAssistantConsoleState extends State<AIAssistantConsole> {
           "💡 Astuce : Passez en ligne pour que l'IA Gemini lise et comprenne le sens profond du document.";
     }
 
-    return "🔍 Points clés détectés (Mode Hors-ligne) :\n\n" +
-        keyPoints.map((kp) => "• $kp").join("\n\n");
+    return "🔍 Points clés détectés (Mode Hors-ligne) :\n\n${keyPoints.map((kp) => "• $kp").join("\n\n")}";
   }
 
   Future<void> _handleSummarize() async {
@@ -733,7 +732,7 @@ class _AIAssistantConsoleState extends State<AIAssistantConsole> {
         } catch (networkError) {
           debugPrint("Erreur réseau Gemini : $networkError");
           setState(() => _online = false);
-          result = "🌐 Connexion à Gemini perdue. Voici un résumé généré localement :\n\n" + _summarizeOffline();
+          result = "🌐 Connexion à Gemini perdue. Voici un résumé généré localement :\n\n${_summarizeOffline()}";
         }
       } else {
         result = _summarizeOffline();
@@ -763,7 +762,7 @@ class _AIAssistantConsoleState extends State<AIAssistantConsole> {
         } catch (networkError) {
           debugPrint("Erreur réseau Gemini : $networkError");
           setState(() => _online = false);
-          result = "🌐 Connexion à Gemini perdue. Voici les points clés trouvés localement :\n\n" + _extractKeyPointsOffline();
+          result = "🌐 Connexion à Gemini perdue. Voici les points clés trouvés localement :\n\n${_extractKeyPointsOffline()}";
         }
       } else {
         result = _extractKeyPointsOffline();
@@ -815,7 +814,7 @@ class _AIAssistantConsoleState extends State<AIAssistantConsole> {
                 color: Theme.of(context).cardColor,
                 borderRadius: const BorderRadius.vertical(bottom: Radius.circular(20)),
                 boxShadow: [
-                  BoxShadow(color: Theme.of(context).shadowColor.withOpacity(0.08), blurRadius: 10),
+                  BoxShadow(color: Theme.of(context).shadowColor.withValues(alpha: 0.08), blurRadius: 10),
                 ],
               ),
               child: Row(
@@ -959,7 +958,7 @@ class _AIAssistantConsoleState extends State<AIAssistantConsole> {
                       decoration: InputDecoration(
                         hintText: "Posez une question sur ce PDF...",
                         filled: true,
-                        fillColor: Theme.of(context).inputDecorationTheme.fillColor ?? Theme.of(context).colorScheme.surfaceVariant,
+                        fillColor: Theme.of(context).inputDecorationTheme.fillColor ?? Theme.of(context).colorScheme.surfaceContainerHighest,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(25),
                           borderSide: BorderSide.none,

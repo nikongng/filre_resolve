@@ -46,7 +46,7 @@ dependencies:
   # -----------------------------
   # OCR (hors ligne)
   # -----------------------------
-  google_mlkit_text_recognition: ^0.15.0
+  google_mlkit_text_recognition: ^0.14.0
 
   # -----------------------------
   # Chiffrement AES

@@ -15,7 +15,7 @@ class GeminiService {
   String _prepareDocumentContext(String document, {int maxChars = 25000}) {
     final clean = document.replaceAll(RegExp(r'\s+'), ' ').trim();
     if (clean.length <= maxChars) return clean;
-    return clean.substring(0, maxChars) + '\n\n[Document tronqué — activez le mode en ligne complet si besoin]';
+    return '${clean.substring(0, maxChars)}\n\n[Document tronqué — activez le mode en ligne complet si besoin]';
   }
 
   // Helper to call model.generateContent and attempt automatic continuations
@@ -46,7 +46,7 @@ class GeminiService {
         final contResp = await model.generateContent([contPrompt]);
         final contText = contResp.text ?? '';
         if (contText.trim().isEmpty) break;
-        aggregate = aggregate.trimRight() + '\n' + contText;
+        aggregate = '${aggregate.trimRight()}\n$contText';
       }
 
       return aggregate;
