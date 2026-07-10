@@ -1,4 +1,11 @@
 # Preserve ML Kit text recognition classes used by the OCR feature
 -keep class com.google.mlkit.vision.text.** { *; }
+-keep class com.google.mlkit.vision.common.** { *; }
 -keep class com.google.android.gms.** { *; }
 -keep class androidx.annotation.** { *; }
+-keep class com.google.android.odml.image.** { *; }
+-keep class com.google.mlkit.common.** { *; }
+-keep class com.google.mlkit.vision.text.chinese.** { *; }
+-keep class com.google.mlkit.vision.text.devanagari.** { *; }
+-keep class com.google.mlkit.vision.text.japanese.** { *; }
+-keep class com.google.mlkit.vision.text.korean.** { *; }
