@@ -3,11 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
+import 'package:path/path.dart' as p;
 import '../services/compression_service.dart';
 
 class CompressionScreen extends StatefulWidget {
   const CompressionScreen({super.key});
-
   @override
   State<CompressionScreen> createState() => _CompressionScreenState();
 }
@@ -32,10 +32,9 @@ class _CompressionScreenState extends State<CompressionScreen> {
   }
 
   Future<void> _pickFile() async {
-    final result = await FilePicker.platform.pickFiles(
+    final result = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['pdf'],
-      withData: true,
     );
 
     if (result == null) return;
@@ -45,7 +44,7 @@ class _CompressionScreenState extends State<CompressionScreen> {
 
     if (selectedPath == null && platformFile.bytes != null) {
       final tempDir = await getTemporaryDirectory();
-      final tempFile = File('${tempDir.path}/${platformFile.name}');
+      final tempFile = File(p.join(tempDir.path, platformFile.name));
       await tempFile.writeAsBytes(platformFile.bytes!);
       selectedPath = tempFile.path;
     }
@@ -53,6 +52,7 @@ class _CompressionScreenState extends State<CompressionScreen> {
     if (selectedPath != null) {
       final file = File(selectedPath);
       final size = await file.length();
+      if (!mounted) return;
       setState(() {
         _selectedFilePath = selectedPath;
         _originalSize = size;
@@ -82,14 +82,15 @@ class _CompressionScreenState extends State<CompressionScreen> {
     if (path != null) {
       final compressedFile = File(path);
       final newSize = await compressedFile.length();
+      if (!mounted) return;
       setState(() {
         _compressedFilePath = path;
         _compressedSize = newSize;
       });
     }
 
-    setState(() => _isProcessing = false);
     if (!mounted) return;
+    setState(() => _isProcessing = false);
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -109,7 +110,9 @@ class _CompressionScreenState extends State<CompressionScreen> {
         padding: const EdgeInsets.all(16.0),
         child: Column(
           children: [
-            ListTile(
+            Material(
+              color: Theme.of(context).colorScheme.surface,
+              child: ListTile(
               title: Text(
                 _selectedFilePath != null
                     ? path.basename(_selectedFilePath!)
@@ -126,6 +129,7 @@ class _CompressionScreenState extends State<CompressionScreen> {
               tileColor: Theme.of(context).colorScheme.surfaceContainer,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
+              ),
               ),
             ),
             const SizedBox(height: 16),

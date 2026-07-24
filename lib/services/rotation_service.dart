@@ -4,12 +4,15 @@ import 'package:syncfusion_flutter_pdf/pdf.dart';
 import 'package:path_provider/path_provider.dart';
 import '../database/db_helper.dart';
 import '../models/history_item.dart';
+import 'pdf_file_guard.dart';
+import 'package:path/path.dart' as p;
 
 class RotationService {
   /// Applique une rotation à toutes les pages du PDF
   /// [angle] doit être 90, 180 ou 270
   Future<String?> rotatePdf(String inputPath, int angle) async {
     try {
+      await PdfFileGuard.ensureReadable(inputPath);
       final File file = File(inputPath);
       final Uint8List bytes = await file.readAsBytes();
       final PdfDocument document = PdfDocument(inputBytes: bytes);
@@ -28,7 +31,7 @@ class RotationService {
 
       final Directory appDocDir = await getApplicationDocumentsDirectory();
       final String fileName = 'Rotated_${DateTime.now().millisecondsSinceEpoch}.pdf';
-      final String outputPath = '${appDocDir.path}/$fileName';
+      final String outputPath = p.join(appDocDir.path, fileName);
       
       final File outFile = File(outputPath);
       await outFile.writeAsBytes(await document.save());

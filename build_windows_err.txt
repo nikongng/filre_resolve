@@ -1,0 +1,37 @@
+CMake Deprecation Warning at CMakeLists.txt:4 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+C:\Users\AKAM\Desktop\file_resolve\windows\runner\flutter_window.cpp(51,27): error C2065: 'arguments': undeclared identifier [C:\Users\AKAM\Desktop\file_resolve\build\windows\x64\runner\file_resolve.vcxproj]
+C:\Users\AKAM\Desktop\file_resolve\windows\runner\flutter_window.cpp(52,15): error C3536: 'bytes_it': cannot be used before it is initialized [C:\Users\AKAM\Desktop\file_resolve\build\windows\x64\runner\file_resolve.vcxproj]
+C:\Users\AKAM\Desktop\file_resolve\windows\runner\flutter_window.cpp(52,27): error C2065: 'arguments': undeclared identifier [C:\Users\AKAM\Desktop\file_resolve\build\windows\x64\runner\file_resolve.vcxproj]
+C:\Users\AKAM\Desktop\file_resolve\windows\runner\flutter_window.cpp(57,45): error C2672: 'std::get_if': no matching overloaded function found [C:\Users\AKAM\Desktop\file_resolve\build\windows\x64\runner\file_resolve.vcxproj]
+C:\Users\AKAM\Desktop\file_resolve\windows\runner\flutter_window.cpp(58,16): error C3536: 'document_bytes': cannot be used before it is initialized [C:\Users\AKAM\Desktop\file_resolve\build\windows\x64\runner\file_resolve.vcxproj]
+C:\Users\AKAM\Desktop\file_resolve\windows\runner\flutter_window.cpp(69,57): error C2065: 'bytes': undeclared identifier [C:\Users\AKAM\Desktop\file_resolve\build\windows\x64\runner\file_resolve.vcxproj]
+C:\Users\AKAM\Desktop\file_resolve\windows\runner\flutter_window.cpp(69,72): error C2065: 'bytes': undeclared identifier [C:\Users\AKAM\Desktop\file_resolve\build\windows\x64\runner\file_resolve.vcxproj]
+C:\Users\AKAM\Desktop\file_resolve\windows\runner\flutter_window.cpp(69,21): error C2660: 'std::basic_ostream<char,std::char_traits<char>>::write': function does not take 1 arguments [C:\Users\AKAM\Desktop\file_resolve\build\windows\x64\runner\file_resolve.vcxproj]
+C:\Users\AKAM\Desktop\file_resolve\windows\runner\flutter_window.cpp(73,31): error C2065: 'arguments': undeclared identifier [C:\Users\AKAM\Desktop\file_resolve\build\windows\x64\runner\file_resolve.vcxproj]
+C:\Users\AKAM\Desktop\file_resolve\windows\runner\flutter_window.cpp(75,22): error C2374: 'printer_it': redefinition; multiple initialization [C:\Users\AKAM\Desktop\file_resolve\build\windows\x64\runner\file_resolve.vcxproj]
+C:\Users\AKAM\Desktop\file_resolve\windows\runner\flutter_window.cpp(75,22): error C2086: 'auto printer_it': redefinition [C:\Users\AKAM\Desktop\file_resolve\build\windows\x64\runner\file_resolve.vcxproj]
+C:\Users\AKAM\Desktop\file_resolve\windows\runner\flutter_window.cpp(75,35): error C2065: 'arguments': undeclared identifier [C:\Users\AKAM\Desktop\file_resolve\build\windows\x64\runner\file_resolve.vcxproj]
+C:\Users\AKAM\Desktop\file_resolve\windows\runner\flutter_window.cpp(75,22): error C2737: 'printer_it': const object must be initialized [C:\Users\AKAM\Desktop\file_resolve\build\windows\x64\runner\file_resolve.vcxproj]
+C:\Users\AKAM\Desktop\file_resolve\windows\runner\flutter_window.cpp(76,15): error C3536: 'printer_it': cannot be used before it is initialized [C:\Users\AKAM\Desktop\file_resolve\build\windows\x64\runner\file_resolve.vcxproj]
+C:\Users\AKAM\Desktop\file_resolve\windows\runner\flutter_window.cpp(76,29): error C2065: 'arguments': undeclared identifier [C:\Users\AKAM\Desktop\file_resolve\build\windows\x64\runner\file_resolve.vcxproj]
+C:\Users\AKAM\Desktop\file_resolve\windows\runner\flutter_window.cpp(77,46): error C2672: 'std::get_if': no matching overloaded function found [C:\Users\AKAM\Desktop\file_resolve\build\windows\x64\runner\file_resolve.vcxproj]
+C:\Users\AKAM\Desktop\file_resolve\windows\runner\flutter_window.cpp(78,17): error C3536: 'printer_value': cannot be used before it is initialized [C:\Users\AKAM\Desktop\file_resolve\build\windows\x64\runner\file_resolve.vcxproj]
+C:\Users\AKAM\Desktop\file_resolve\windows\runner\flutter_window.cpp(96,7): error C2143: syntax error: missing ')' before '}' [C:\Users\AKAM\Desktop\file_resolve\build\windows\x64\runner\file_resolve.vcxproj]
+C:\Users\AKAM\Desktop\file_resolve\windows\runner\flutter_window.cpp(96,7): error C2143: syntax error: missing ';' before '}' [C:\Users\AKAM\Desktop\file_resolve\build\windows\x64\runner\file_resolve.vcxproj]
+C:\Users\AKAM\Desktop\file_resolve\windows\runner\flutter_window.cpp(96,8): error C2059: syntax error: ')' [C:\Users\AKAM\Desktop\file_resolve\build\windows\x64\runner\file_resolve.vcxproj]
+C:\Users\AKAM\Desktop\file_resolve\windows\runner\flutter_window.cpp(98,19): error C2065: 'flutter_controller_': undeclared identifier [C:\Users\AKAM\Desktop\file_resolve\build\windows\x64\runner\file_resolve.vcxproj]
+C:\Users\AKAM\Desktop\file_resolve\windows\runner\flutter_window.cpp(98,3): error C4430: missing type specifier - int assumed. Note: C++ does not support default-int [C:\Users\AKAM\Desktop\file_resolve\build\windows\x64\runner\file_resolve.vcxproj]
+C:\Users\AKAM\Desktop\file_resolve\windows\runner\flutter_window.cpp(99,3): error C2059: syntax error: 'return' [C:\Users\AKAM\Desktop\file_resolve\build\windows\x64\runner\file_resolve.vcxproj]
+C:\Users\AKAM\Desktop\file_resolve\windows\runner\flutter_window.cpp(100,1): error C2059: syntax error: '}' [C:\Users\AKAM\Desktop\file_resolve\build\windows\x64\runner\file_resolve.vcxproj]
+C:\Users\AKAM\Desktop\file_resolve\windows\runner\flutter_window.cpp(100,1): error C2143: syntax error: missing ';' before '}' [C:\Users\AKAM\Desktop\file_resolve\build\windows\x64\runner\file_resolve.vcxproj]
+C:\Users\AKAM\Desktop\file_resolve\windows\runner\flutter_window.cpp(102,33): error C2143: syntax error: missing ';' before '{' [C:\Users\AKAM\Desktop\file_resolve\build\windows\x64\runner\file_resolve.vcxproj]
+C:\Users\AKAM\Desktop\file_resolve\windows\runner\flutter_window.cpp(102,33): error C2447: '{': missing function header (old-style formal list?) [C:\Users\AKAM\Desktop\file_resolve\build\windows\x64\runner\file_resolve.vcxproj]
+Build process failed.

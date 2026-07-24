@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../services/image_service.dart';
@@ -18,13 +19,31 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
   
   final ImagePicker _picker = ImagePicker();
   final ImageService _imageService = ImageService();
+  bool _isDragging = false;
+  bool _isHovering = false;
+
+  bool _isSupportedImage(String path) {
+    final extension = path.toLowerCase().split('.').last;
+    return {'jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'heic', 'heif'}
+        .contains(extension);
+  }
+
+  void _addDroppedImages(List<String> paths) {
+    final validPaths = paths.where(_isSupportedImage).where((path) {
+      return !_selectedImages.any((image) => image.path == path);
+    });
+    final images = validPaths.map(XFile.new).toList();
+    if (images.isNotEmpty) {
+      setState(() => _selectedImages.addAll(images));
+    }
+  }
 
   Future<void> _pickImages() async {
     final List<XFile> pickedFiles = await _picker.pickMultiImage(
       imageQuality: 85, // Légère compression pour optimiser la mémoire
     );
 
-    if (pickedFiles.isNotEmpty) {
+    if (pickedFiles.isNotEmpty && mounted) {
       setState(() {
         _selectedImages.addAll(pickedFiles);
       });
@@ -68,7 +87,7 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
       paths, 
       isA4: isA4
     );
-
+    if (!mounted) return;
     setState(() {
       _isProcessing = false;
     });
@@ -129,38 +148,75 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
           ),
         ],
       ),
-      body: Column(
-        children: [
+      body: DropTarget(
+        onDragEntered: (_) => setState(() => _isDragging = true),
+        onDragExited: (_) => setState(() => _isDragging = false),
+        onDragDone: (details) {
+          if (!mounted) return;
+          setState(() => _isDragging = false);
+          final paths = details.files.map((file) => file.path).toList();
+          _addDroppedImages(paths);
+          if (paths.any((path) => !_isSupportedImage(path))) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Seuls les fichiers image sont acceptés.')),
+            );
+          }
+        },
+        child: Column(
+          children: [
           Padding(
             padding: const EdgeInsets.all(16.0),
-            child: InkWell(
-              onTap: _pickImages,
-              borderRadius: BorderRadius.circular(16),
-              child: Container(
+            child: MouseRegion(
+              cursor: SystemMouseCursors.click,
+              onEnter: (_) => setState(() => _isHovering = true),
+              onExit: (_) => setState(() => _isHovering = false),
+              child: InkWell(
+                onTap: _pickImages,
+                borderRadius: BorderRadius.circular(16),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(vertical: 24),
                 decoration: BoxDecoration(
-                  color: colorScheme.secondaryContainer.withValues(alpha: 0.4),
-                  border: Border.all(color: colorScheme.secondary, width: 2),
+                  color: (_isDragging || _isHovering)
+                      ? colorScheme.primaryContainer
+                      : colorScheme.surface,
+                  border: Border.all(
+                    color: (_isDragging || _isHovering)
+                        ? colorScheme.primary
+                        : colorScheme.outlineVariant,
+                    width: (_isDragging || _isHovering) ? 2 : 1,
+                  ),
                   borderRadius: BorderRadius.circular(16),
                   // Effet de pointillé simulé en UI simple via bordure pleine
                 ),
                 child: Column(
                   children: [
-                    Icon(Icons.add_photo_alternate, size: 48, color: colorScheme.secondary),
+                    AnimatedScale(
+                      duration: const Duration(milliseconds: 200),
+                      scale: _isDragging ? 1.2 : (_isHovering ? 1.08 : 1),
+                      child: Icon(
+                        _isDragging
+                            ? Icons.file_download_outlined
+                            : Icons.add_photo_alternate_outlined,
+                        size: 48,
+                        color: colorScheme.primary,
+                      ),
+                    ),
                     const SizedBox(height: 8),
                     Text(
                       'Sélectionner des images',
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
-                        color: colorScheme.secondary,
+                        color: colorScheme.onSurface,
                       ),
                     ),
                   ],
                 ),
               ),
             ),
+          ),
           ),
 
           Expanded(
@@ -233,7 +289,8 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
               ),
             ),
           ),
-        ],
+          ],
+        ),
       ),
     );
   }

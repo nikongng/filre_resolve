@@ -12,7 +12,7 @@ class GeminiService {
   GeminiService(this.apiKey, {this.modelName = 'gemini-2.5-flash'});
 
   // If a document is extremely long, trim it to a reasonable size to avoid token caps.
-  String _prepareDocumentContext(String document, {int maxChars = 25000}) {
+  String _prepareDocumentContext(String document, {int maxChars = 16000}) {
     final clean = document.replaceAll(RegExp(r'\s+'), ' ').trim();
     if (clean.length <= maxChars) return clean;
     return '${clean.substring(0, maxChars)}\n\n[Document tronqué — activez le mode en ligne complet si besoin]';
@@ -102,25 +102,24 @@ class GeminiService {
       apiKey: apiKey,
       generationConfig: GenerationConfig(
         temperature: 0.3,
-        maxOutputTokens: 2000,
+        maxOutputTokens: 1400,
       ),
     );
 
     final prompt = """
 Tu es un assistant IA spécialisé dans l'analyse de documents PDF.
-Ton rôle est de répondre aux questions de l'utilisateur uniquement
-à partir du contenu fourni.
-
-Règles :
-- Ne fabrique jamais d'informations.
-- Si la réponse n'est pas présente dans le document, indique :
-  "Cette information n'est pas présente dans le document."
-- Réponds de manière claire et professionnelle.
-- Utilise des listes lorsque cela améliore la compréhension.
-- Indique toujours la source.
+Réponds aux questions de l'utilisateur de la façon suivante :
+- Si le document contient l'information, utilise-la.
+- Si le document ne contient pas l'information, réponds à partir de ta connaissance générale.
+- Ne demande pas de texte supplémentaire à l'utilisateur sauf si la question est trop vague.
+- Indique toujours la source :
+  • "Page X" si l'information est tirée du document,
+  • "Source : information générale" si elle vient de connaissances générales.
+- Réponds de manière claire, professionnelle et structurée.
+- Utilise des listes si cela améliore la compréhension.
 
 DOCUMENT :
-$context
+${_prepareDocumentContext(context)}
 
 QUESTION :
 $question
@@ -135,7 +134,7 @@ Page $page
 
     try {
       final content = Content.text(prompt);
-      final text = await _generateWithContinuations(model, [content], maxContinuations: 2);
+      final text = await _generateWithContinuations(model, [content], maxContinuations: 1);
       if (text.trim().isEmpty) return "Aucune réponse générée.\n\nSource : Page $page";
       return text;
     } catch (e) {
@@ -197,8 +196,19 @@ Page $page
     // prompt intentionally generated inline when calling the model
 
     try {
-      final content = Content.text(_prepareDocumentContext(document));
-      final text = await _generateWithContinuations(model, [content], maxContinuations: 2);
+      final prompt = '''
+Tu es un assistant IA spécialisé dans la synthèse de documents PDF.
+Rédige une réponse en français, claire, structurée et concise.
+N'utilise que les informations contenues dans le document fourni.
+
+DOCUMENT :
+${_prepareDocumentContext(document)}
+
+RÉPONSE ATTENDUE :
+Fournis un résumé pertinent du document en français.
+''';
+      final content = Content.text(prompt);
+      final text = await _generateWithContinuations(model, [content], maxContinuations: 1);
       return text.isNotEmpty ? text : "Impossible de générer le résumé.";
     } catch (e) {
       final msg = e.toString();
@@ -221,8 +231,19 @@ Page $page
     // prompt intentionally generated inline when calling the model
 
     try {
-      final content = Content.text(_prepareDocumentContext(document));
-      final text = await _generateWithContinuations(model, [content], maxContinuations: 2);
+      final prompt = '''
+Tu es un assistant IA spécialisé dans l'analyse de documents PDF.
+Rédige une réponse en français, claire et structurée.
+Extrait les points clés importants du document fourni.
+
+DOCUMENT :
+${_prepareDocumentContext(document)}
+
+RÉPONSE ATTENDUE :
+Liste les points clés importants du document en français, avec une structure simple et concise.
+''';
+      final content = Content.text(prompt);
+      final text = await _generateWithContinuations(model, [content], maxContinuations: 1);
       return text.isNotEmpty ? text : "Aucun point important trouvé.";
     } catch (e) {
       final msg = e.toString();

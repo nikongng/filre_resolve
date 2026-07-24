@@ -20,13 +20,14 @@ class _OcrScreenState extends State<OcrScreen> {
   Future<void> _pickImage() async {
     final picker = ImagePicker();
     final pickedFile = await picker.pickImage(source: ImageSource.gallery);
-    if (pickedFile != null) {
+    if (pickedFile != null && mounted) {
       setState(() {
         _imagePath = pickedFile.path;
         _isProcessing = true;
       });
       
       final text = await _ocrService.extractText(pickedFile.path);
+      if (!mounted) return;
       setState(() {
         _extractedText = text ?? "Aucun texte détecté";
         _isProcessing = false;

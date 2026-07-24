@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:pdfx/pdfx.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:path/path.dart' as p;
 
 /// Service permettant d'extraire le texte d'un fichier PDF
 class OcrPdfService {
@@ -24,7 +25,7 @@ class OcrPdfService {
         );
 
         if (pageImage != null) {
-          final tempFile = File('${directory.path}/temp_page_$i.png');
+          final tempFile = File(p.join(directory.path, 'temp_page_$i.png'));
           await tempFile.writeAsBytes(pageImage.bytes);
           
           final inputImage = InputImage.fromFile(tempFile);

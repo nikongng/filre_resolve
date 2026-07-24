@@ -15,8 +15,8 @@ class _RotationScreenState extends State<RotationScreen> {
   final RotationService _service = RotationService();
 
   Future<void> _pickFile() async {
-    FilePickerResult? result = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['pdf']);
-    if (result != null) setState(() => _selectedFilePath = result.files.single.path);
+    FilePickerResult? result = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['pdf']);
+    if (result != null && mounted) setState(() => _selectedFilePath = result.files.single.path);
   }
 
   Future<void> _rotate(int angle) async {
@@ -25,8 +25,8 @@ class _RotationScreenState extends State<RotationScreen> {
     
     final path = await _service.rotatePdf(_selectedFilePath!, angle);
     
-    setState(() => _isProcessing = false);
     if (!mounted) return;
+    setState(() => _isProcessing = false);
     
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(path != null ? 'PDF pivoté avec succès !' : 'Erreur'),
@@ -42,9 +42,12 @@ class _RotationScreenState extends State<RotationScreen> {
         padding: const EdgeInsets.all(16.0),
         child: Column(
           children: [
-            ListTile(
-              title: Text(_selectedFilePath ?? 'Sélectionner un PDF'),
-              trailing: IconButton(onPressed: _pickFile, icon: const Icon(Icons.picture_as_pdf)),
+            Material(
+              color: Theme.of(context).colorScheme.surface,
+              child: ListTile(
+                title: Text(_selectedFilePath ?? 'Sélectionner un PDF'),
+                trailing: IconButton(onPressed: _pickFile, icon: const Icon(Icons.picture_as_pdf)),
+              ),
             ),
             const SizedBox(height: 20),
             if (_selectedFilePath != null) ...[

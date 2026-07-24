@@ -1,9 +1,14 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:ui'; 
+
 import 'package:flutter/material.dart';
 import 'screens/home_screen.dart';
 import 'screens/pdf_viewer_screen.dart';
 import 'package:provider/provider.dart';
 import 'providers/theme_provider.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'env_config.dart';
 
 String? extractInitialPdfPath(List<String> args) {
   for (int i = 0; i < args.length; i++) {
@@ -31,17 +36,94 @@ String? extractInitialPdfPath(List<String> args) {
 }
 
 Future<void> main(List<String> args) async {
-  // Assure l'initialisation correcte des liaisons Flutter pour SQLite et les plugins locaux
-  WidgetsFlutterBinding.ensureInitialized();
-
+  // Le bloc try-catch enveloppe TOUT. Si ça crashe avant runApp, 
+  // l'application ne restera pas coincée en arrière-plan.
   try {
-    await dotenv.load(fileName: '.env');
-  } catch (e) {
-    debugPrint('dotenv load skipped: $e');
-  }
+    WidgetsFlutterBinding.ensureInitialized();
 
-  final initialPdfPath = extractInitialPdfPath(args);
-  runApp(PdfToolsApp(initialPdfPath: initialPdfPath));
+    FlutterError.onError = (FlutterErrorDetails details) {
+      FlutterError.dumpErrorToConsole(details);
+      FlutterError.presentError(details);
+    };
+
+    PlatformDispatcher.instance.onError = (error, stack) {
+      debugPrint('Erreur asynchrone interceptée : $error');
+      return true; 
+    };
+
+    String pJoin(String a, String b) {
+      if (a.endsWith(Platform.pathSeparator)) return '$a$b';
+      return '$a${Platform.pathSeparator}$b';
+    }
+
+    String? findEnvPath() {
+      try {
+        final candidates = <String>[
+          Directory.current.path
+        ];
+        
+        var dir = Directory.current;
+        for (int i = 0; i < 6; i++) {
+          final parent = dir.parent;
+          if (parent.path == dir.path) break;
+          candidates.add(parent.path);
+          dir = parent;
+        }
+        
+        try {
+          final execDir = File(Platform.resolvedExecutable).parent.path;
+          candidates.add(execDir);
+        } catch (_) {}
+
+        for (final c in candidates) {
+          final p = pJoin(c, '.env');
+          final f = File(p);
+          if (f.existsSync()) return f.path;
+        }
+      } catch (e) {
+        // ignore
+      }
+      return null;
+    }
+
+    final found = findEnvPath();
+    if (found != null) {
+      // Sécuriser l'appel à EnvConfig qui pourrait générer une erreur fatale
+      try {
+        EnvConfig.loadFromFile(found);
+        await dotenv.load(fileName: found);
+        debugPrint('.env chargé depuis : $found');
+      } catch (e) {
+        debugPrint('Impossible de charger .env depuis $found — Fallback manuel activé.');
+      }
+    } else {
+      debugPrint('.env non trouvé — chargement ignoré.');
+    }
+
+    final initialPdfPath = extractInitialPdfPath(args);
+    
+    // Lancement normal
+    runApp(PdfToolsApp(initialPdfPath: initialPdfPath));
+
+  } catch (e) {
+    // Si la moindre erreur se produit en haut (erreur de chemin, EnvConfig, etc.),
+    // runApp est forcé de s'exécuter avec un écran visuel montrant l'erreur !
+    debugPrint('ERREUR FATALE AU DÉMARRAGE: $e');
+    runApp(MaterialApp(
+      home: Scaffold(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(20.0),
+            child: Text(
+              'Erreur fatale empêchant le lancement:\n\n$e',
+              style: const TextStyle(color: Colors.red, fontSize: 16, fontWeight: FontWeight.bold),
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
+      ),
+    ));
+  }
 }
 
 class PdfToolsApp extends StatelessWidget {
@@ -57,19 +139,16 @@ class PdfToolsApp extends StatelessWidget {
         return MaterialApp(
           title: 'File Resolve',
           debugShowCheckedModeBanner: false,
-          // Configuration du thème clair
           theme: ThemeData(
             useMaterial3: true,
             colorSchemeSeed: Colors.blue.shade800,
             brightness: Brightness.light,
           ),
-          // Configuration du thème sombre
           darkTheme: ThemeData(
             useMaterial3: true,
             colorSchemeSeed: Colors.blue.shade800,
             brightness: Brightness.dark,
           ),
-          // Mode de thème contrôlé par le provider
           themeMode: theme.mode,
           home: initialPdfPath != null && initialPdfPath!.toLowerCase().endsWith('.pdf')
               ? PdfViewerScreen(initialPdfPath: initialPdfPath)

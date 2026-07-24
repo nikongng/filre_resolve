@@ -1,0 +1,69 @@
+[+8015 ms] CMake Deprecation Warning at CMakeLists.txt:4 (cmake_minimum_required):
+[ +205 ms]   Compatibility with CMake < 3.10 will be removed from a future version of
+[ +325 ms]   CMake.
+[ +276 ms]   Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+[ +309 ms]   to tell CMake that the project requires at least <min> but has been updated
+[ +323 ms]   to work with policies introduced by <max> or earlier.
+[ +407 ms] CMake Error at flutter/generated_plugins.cmake:24 (add_subdirectory):
+[  +38 ms]   add_subdirectory given source
+[  +76 ms]   "flutter/ephemeral/.plugin_symlinks/permission_handler_windows/windows"
+[  +58 ms]   which is not an existing directory.
+[   +1 ms] Call Stack (most recent call first):
+[  +53 ms]   CMakeLists.txt:63 (include)
+[   +1 ms] CMake Error at flutter/generated_plugins.cmake:24 (add_subdirectory):
+[   +1 ms]   add_subdirectory given source
+[   +1 ms]   "flutter/ephemeral/.plugin_symlinks/printing/windows" which is not an
+[   +1 ms]   existing directory.
+[   +1 ms] Call Stack (most recent call first):
+[  +69 ms]   CMakeLists.txt:63 (include)
+[   +1 ms] CMake Error at flutter/generated_plugins.cmake:24 (add_subdirectory):
+[  +76 ms]   add_subdirectory given source
+[  +64 ms]   "flutter/ephemeral/.plugin_symlinks/share_plus/windows" which is not an
+[  +55 ms]   existing directory.
+[   +3 ms] Call Stack (most recent call first):
+[ +119 ms]   CMakeLists.txt:63 (include)
+[   +2 ms] CMake Error at flutter/generated_plugins.cmake:24 (add_subdirectory):
+[  +54 ms]   add_subdirectory given source
+[  +66 ms]   "flutter/ephemeral/.plugin_symlinks/syncfusion_pdfviewer_windows/windows"
+[   +1 ms]   which is not an existing directory.
+[   +1 ms] Call Stack (most recent call first):
+[   +1 ms]   CMakeLists.txt:63 (include)
+[   +2 ms] CMake Error at flutter/generated_plugins.cmake:24 (add_subdirectory):
+[  +47 ms]   add_subdirectory given source
+[   +1 ms]   "flutter/ephemeral/.plugin_symlinks/url_launcher_windows/windows" which is
+[  +20 ms]   not an existing directory.
+[  +54 ms] Call Stack (most recent call first):
+[   +1 ms]   CMakeLists.txt:63 (include)
+[   +2 ms] CMake Error at flutter/generated_plugins.cmake:31 (add_subdirectory):
+[  +64 ms]   add_subdirectory given source
+[  +32 ms]   "flutter/ephemeral/.plugin_symlinks/jni/windows" which is not an existing
+[  +65 ms]   directory.
+[   +1 ms] Call Stack (most recent call first):
+[   +1 ms]   CMakeLists.txt:63 (include)
+[  +23 ms] Error: Unable to generate build files
+[ +225 ms] 
+           #0      throwToolExit (package:flutter_tools/src/base/common.dart:34:3)
+           #1      RunCommand.runCommand (package:flutter_tools/src/commands/run.dart:940:9)
+           <asynchronous suspension>
+           #2      FlutterCommand.run.<anonymous closure> (package:flutter_tools/src/runner/flutter_command.dart:1630:27)
+           <asynchronous suspension>
+           #3      AppContext.run.<anonymous closure> (package:flutter_tools/src/base/context.dart:154:19)
+           <asynchronous suspension>
+           #4      CommandRunner.runCommand (package:args/command_runner.dart:212:13)
+           <asynchronous suspension>
+           #5      FlutterCommandRunner.runCommand.<anonymous closure> (package:flutter_tools/src/runner/flutter_command_runner.dart:496:9)
+           <asynchronous suspension>
+           #6      AppContext.run.<anonymous closure> (package:flutter_tools/src/base/context.dart:154:19)
+           <asynchronous suspension>
+           #7      FlutterCommandRunner.runCommand (package:flutter_tools/src/runner/flutter_command_runner.dart:431:5)
+           <asynchronous suspension>
+           #8      FlutterCommandRunner.run.<anonymous closure> (package:flutter_tools/src/runner/flutter_command_runner.dart:307:33)
+           <asynchronous suspension>
+           #9      run.<anonymous closure>.<anonymous closure> (package:flutter_tools/runner.dart:104:11)
+           <asynchronous suspension>
+           #10     AppContext.run.<anonymous closure> (package:flutter_tools/src/base/context.dart:154:19)
+           <asynchronous suspension>
+           #11     main (package:flutter_tools/executable.dart:103:3)
+           <asynchronous suspension>
+
+

@@ -78,13 +78,13 @@ class HomeScreen extends StatelessWidget {
   }
 
   Future<void> _pickFilesAndCompare(BuildContext context) async {
-    FilePickerResult? result = await FilePicker.platform.pickFiles(
+    FilePickerResult? result = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['pdf'],
       allowMultiple: true,
     );
 
-    if (result != null && result.files.length >= 2) {
+    if (result != null && result.files.length == 2) {
       Navigator.push(
         context,
         MaterialPageRoute(

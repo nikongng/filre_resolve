@@ -88,19 +88,31 @@ WindowClassRegistrar* WindowClassRegistrar::instance_ = nullptr;
 
 const wchar_t* WindowClassRegistrar::GetWindowClass() {
   if (!class_registered_) {
-    WNDCLASS window_class{};
-    window_class.hCursor = LoadCursor(nullptr, IDC_ARROW);
-    window_class.lpszClassName = kWindowClassName;
+    WNDCLASSEX window_class{};
+    window_class.cbSize = sizeof(WNDCLASSEX);
     window_class.style = CS_HREDRAW | CS_VREDRAW;
     window_class.cbClsExtra = 0;
     window_class.cbWndExtra = 0;
+    window_class.lpfnWndProc = Win32Window::WndProc;
     window_class.hInstance = GetModuleHandle(nullptr);
-    window_class.hIcon =
-        LoadIcon(window_class.hInstance, MAKEINTRESOURCE(IDI_APP_ICON));
+    window_class.hCursor = LoadCursor(nullptr, IDC_ARROW);
+    window_class.hIcon = reinterpret_cast<HICON>(LoadImageW(
+        window_class.hInstance, MAKEINTRESOURCE(IDI_APP_ICON), IMAGE_ICON,
+        32, 32, LR_DEFAULTCOLOR | LR_SHARED));
+    window_class.hIconSm = reinterpret_cast<HICON>(LoadImageW(
+        window_class.hInstance, MAKEINTRESOURCE(IDI_APP_ICON), IMAGE_ICON,
+        16, 16, LR_DEFAULTCOLOR | LR_SHARED));
+    if (!window_class.hIcon) {
+      window_class.hIcon = LoadIcon(window_class.hInstance,
+          MAKEINTRESOURCE(IDI_APP_ICON));
+    }
+    if (!window_class.hIconSm) {
+      window_class.hIconSm = window_class.hIcon;
+    }
     window_class.hbrBackground = 0;
     window_class.lpszMenuName = nullptr;
-    window_class.lpfnWndProc = Win32Window::WndProc;
-    RegisterClass(&window_class);
+    window_class.lpszClassName = kWindowClassName;
+    RegisterClassEx(&window_class);
     class_registered_ = true;
   }
   return kWindowClassName;
@@ -150,7 +162,7 @@ bool Win32Window::Create(const std::wstring& title,
 }
 
 bool Win32Window::Show() {
-  return ShowWindow(window_handle_, SW_SHOWNORMAL);
+  return ShowWindow(window_handle_, SW_SHOWMAXIMIZED);
 }
 
 // static

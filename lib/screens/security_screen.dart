@@ -17,8 +17,8 @@ class _SecurityScreenState extends State<SecurityScreen> {
   final SecurityService _securityService = SecurityService();
 
   Future<void> _pickFile() async {
-    FilePickerResult? result = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['pdf']);
-    if (result != null) setState(() => _selectedFilePath = result.files.single.path);
+    FilePickerResult? result = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['pdf']);
+    if (result != null && mounted) setState(() => _selectedFilePath = result.files.single.path);
   }
 
   Future<void> _secure() async {
@@ -31,8 +31,8 @@ class _SecurityScreenState extends State<SecurityScreen> {
       allowPrinting: _allowPrinting,
     );
     
-    setState(() => _isProcessing = false);
     if (!mounted) return;
+    setState(() => _isProcessing = false);
     
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(path != null ? 'PDF sécurisé : $path' : 'Erreur'),
@@ -48,9 +48,12 @@ class _SecurityScreenState extends State<SecurityScreen> {
         padding: const EdgeInsets.all(16.0),
         child: Column(
           children: [
-            ListTile(
-              title: Text(_selectedFilePath ?? 'Sélectionner un PDF'),
-              trailing: IconButton(onPressed: _pickFile, icon: const Icon(Icons.picture_as_pdf)),
+            Material(
+              color: Theme.of(context).colorScheme.surface,
+              child: ListTile(
+                title: Text(_selectedFilePath ?? 'Sélectionner un PDF'),
+                trailing: IconButton(onPressed: _pickFile, icon: const Icon(Icons.picture_as_pdf)),
+              ),
             ),
             TextField(controller: _passController, decoration: const InputDecoration(labelText: 'Mot de passe'), obscureText: true),
             SwitchListTile(title: const Text('Autoriser l\'impression'), value: _allowPrinting, onChanged: (v) => setState(() => _allowPrinting = v)),

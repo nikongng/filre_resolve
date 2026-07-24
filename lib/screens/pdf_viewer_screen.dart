@@ -3,18 +3,25 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
-import 'package:syncfusion_flutter_pdf/pdf.dart' as sync_pdf;
-import 'package:pdf/pdf.dart';
-import 'package:printing/printing.dart';
 import 'package:pdfx/pdfx.dart' as px;
+import 'package:desktop_drop/desktop_drop.dart'; // Importation du plugin de drag and drop natif
+import 'package:path/path.dart' as p;
+
+// Vos imports locaux existants
+import '../screens/print_preview_screen.dart';
+import '../screens/home_screen.dart';
 import '../ai/ai_assistant_console.dart';
+import '../database/db_helper.dart';
+import '../models/history_item.dart';
 
 class PdfViewerScreen extends StatefulWidget {
   final String? initialPdfPath;
+  final String? pdfPath;
 
   const PdfViewerScreen({
     super.key,
     this.initialPdfPath,
+    this.pdfPath,
   });
 
   @override
@@ -25,33 +32,73 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
   String? _pdfPath;
   final PdfViewerController _pdfViewerController = PdfViewerController();
   final TextEditingController _searchController = TextEditingController();
+
+  final Map<int, Future<Uint8List?>> _thumbnailFutures = {};
+  static const int _thumbnailCacheLimit = 5;
+  px.PdfDocument? _thumbnailDocument;
+  
+  int? _pdfPageCount;
+  int _currentPage = 1;
+  int _thumbnailSessionId = 0;
   
   PdfTextSearchResult _searchResult = PdfTextSearchResult();
+  
   bool _isSearching = false;
-  int _currentPage = 1;
-  int _pageCount = 0;
-  px.PdfDocument? _drawerDocument;
-  int _drawerPageCount = 0;
-  final List<Uint8List?> _pageThumbnails = [];
+  bool _isDocumentLoaded = false;
+  bool _showPdfViewer = true;
+  bool _pageNavigationLocked = false;
+  bool _isHovering = false;     // Pour l'effet de survol souris (Hover)
+  bool _isDragging = false;     // Pour l'effet de survol de fichier à glisser (Drag)
+  late Future<List<HistoryItem>> _recentPdfsFuture;
   
   late FocusNode _focusNode;
+  int _viewerSwitchToken = 0;
 
   @override
   void initState() {
     super.initState();
+    _recentPdfsFuture = _loadRecentPdfs();
     _focusNode = FocusNode();
-    
-    _pdfViewerController.addListener(() {
-      if (!mounted) return;
-      setState(() {
-        _currentPage = _pdfViewerController.pageNumber > 0 ? _pdfViewerController.pageNumber : 1;
-        _pageCount = _pdfViewerController.pageCount > 0 ? _pdfViewerController.pageCount : _pageCount;
-      });
-    });
 
-    if (widget.initialPdfPath != null) {
+    if (widget.pdfPath != null) {
+      _pdfPath = widget.pdfPath;
+    } else if (widget.initialPdfPath != null) {
       _pdfPath = widget.initialPdfPath;
     }
+
+    if (_pdfPath != null) {
+      _initThumbnailDocument(_pdfPath!);
+      _recentPdfsFuture = _rememberPdf(_pdfPath!);
+    }
+  }
+
+  Future<List<HistoryItem>> _loadRecentPdfs() async {
+    final history = await DatabaseHelper.instance.getAllHistory();
+    final recent = <HistoryItem>[];
+    final seenPaths = <String>{};
+
+    for (final item in history) {
+      final path = item.path;
+      if (!path.toLowerCase().endsWith('.pdf') || seenPaths.contains(path)) continue;
+      if (await File(path).exists()) {
+        recent.add(item);
+        seenPaths.add(path);
+      }
+      if (recent.length == 5) break;
+    }
+    return recent;
+  }
+
+  Future<List<HistoryItem>> _rememberPdf(String path) async {
+    await DatabaseHelper.instance.insertHistory(
+      HistoryItem(
+        title: p.basename(path),
+        path: path,
+        operation: 'Ouverture',
+        date: DateTime.now(),
+      ),
+    );
+    return _loadRecentPdfs();
   }
 
   @override
@@ -59,47 +106,206 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
     _searchController.dispose();
     _searchResult.clear();
     _pdfViewerController.dispose();
-    _drawerDocument?.close();
     _focusNode.dispose();
+    _thumbnailDocument?.close();
     super.dispose();
   }
 
-  // ==========================
-  // OUVERTURE PDF
-  // ==========================
+  Future<void> _initThumbnailDocument(String path) async {
+    try {
+      await _thumbnailDocument?.close();
+      final document = await px.PdfDocument.openFile(path);
+      if (!mounted || path != _pdfPath) {
+        await document.close();
+        return;
+      }
+      _thumbnailDocument = document;
+    } catch (e) {
+      debugPrint("Erreur ouverture miniature : $e");
+    }
+  }
+
+  Future<Uint8List?> _loadThumbnail(int pageIndex) async {
+    if (_pdfPath == null) return null;
+
+    int retry = 0;
+    while (_thumbnailDocument == null && retry < 10) {
+      await Future.delayed(const Duration(milliseconds: 200));
+      retry++;
+    }
+
+    if (_thumbnailDocument == null) return null;
+
+    final session = _thumbnailSessionId;
+
+    try {
+      final page = await _thumbnailDocument!.getPage(pageIndex);
+      final image = await page.render(
+        width: page.width * 0.25,
+        height: page.height * 0.25,
+        format: px.PdfPageImageFormat.png,
+      );
+
+      await page.close();
+
+      if (session != _thumbnailSessionId) {
+        return null;
+      }
+
+      return image?.bytes;
+    } catch (e) {
+      debugPrint("Erreur miniature page $pageIndex : $e");
+      return null;
+    }
+  }
+
+  void _clearThumbnails() {
+    _thumbnailSessionId++;
+    _thumbnailFutures.clear();
+    _pdfPageCount = null;
+  }
+
+  Future<Uint8List?> _thumbnailForPage(int pageNumber) {
+    if (!_thumbnailFutures.containsKey(pageNumber)) {
+      while (_thumbnailFutures.length >= _thumbnailCacheLimit) {
+        _thumbnailFutures.remove(_thumbnailFutures.keys.first);
+      }
+    }
+    return _thumbnailFutures.putIfAbsent(
+      pageNumber,
+      () => _loadThumbnail(pageNumber),
+    );
+  }
+
+  void _jumpToPdfPage(int pageNumber) {
+    if (!_isDocumentLoaded || _pdfPageCount == null) return;
+    if (pageNumber < 1 || pageNumber > _pdfPageCount!) return;
+
+    try {
+      _pdfViewerController.jumpToPage(pageNumber);
+    } catch (e) {
+      debugPrint("Erreur navigation : $e");
+    }
+  }
+
+  void _navigatePage({required bool forward}) {
+    if (!_isDocumentLoaded || _pageNavigationLocked) return;
+
+    _pageNavigationLocked = true;
+    try {
+      if (forward) {
+        _pdfViewerController.nextPage();
+      } else {
+        _pdfViewerController.previousPage();
+      }
+    } catch (e) {
+      debugPrint('Erreur navigation clavier : $e');
+    }
+
+    Future<void>.delayed(const Duration(milliseconds: 250), () {
+      _pageNavigationLocked = false;
+    });
+  }
+
+  void _changeZoom(double delta) {
+    if (!_isDocumentLoaded) return;
+
+    try {
+      final currentZoom = _pdfViewerController.zoomLevel.toDouble();
+      final nextZoom = (currentZoom + delta).clamp(0.5, 5.0).toDouble();
+      _pdfViewerController.zoomLevel = nextZoom;
+    } catch (e) {
+      debugPrint('Erreur zoom : $e');
+    }
+  }
+
+  void _scrollViewer({required bool down}) {
+    if (!_isDocumentLoaded || _pageNavigationLocked) return;
+
+    _pageNavigationLocked = true;
+    try {
+      final offset = _pdfViewerController.scrollOffset;
+      final nextOffset = offset.dy + (down ? 300 : -300);
+      _pdfViewerController.jumpTo(
+        xOffset: offset.dx,
+        yOffset: nextOffset < 0 ? 0 : nextOffset,
+      );
+    } catch (e) {
+      debugPrint('Erreur défilement clavier : $e');
+    }
+
+    Future<void>.delayed(const Duration(milliseconds: 120), () {
+      _pageNavigationLocked = false;
+    });
+  }
+
   Future<void> _pickPdf() async {
-    final result = await FilePicker.platform.pickFiles(
+    final result = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['pdf'],
     );
 
     if (result != null && result.files.single.path != null) {
-      _drawerDocument?.close();
-      setState(() {
-        _pdfPath = result.files.single.path;
-        _searchController.clear();
-        _searchResult.clear();
-        _isSearching = false;
-        _drawerPageCount = 0;
-        _pageThumbnails.clear();
-      });
-      _focusNode.requestFocus();
+      if (!mounted) return;
+      _loadNewPdf(result.files.single.path!);
     }
   }
 
-  // ==========================
-  // RECHERCHE PDF
-  // ==========================
+  // Fonction centralisée de chargement d'un nouveau PDF (appelée par bouton et par drag-drop)
+  void _loadNewPdf(String path) {
+    final file = File(path);
+    if (!path.toLowerCase().endsWith('.pdf') || !file.existsSync()) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Fichier PDF introuvable.')),
+        );
+      }
+      return;
+    }
+    if (path == _pdfPath && _showPdfViewer) return;
+
+    final switchToken = ++_viewerSwitchToken;
+    _recentPdfsFuture = _rememberPdf(path);
+    setState(() {
+      _showPdfViewer = false;
+      _pdfPath = path;
+      _currentPage = 1;
+      _pageNavigationLocked = false;
+      _searchController.clear();
+      _searchResult.clear();
+      _isSearching = false;
+      _isDocumentLoaded = false;
+      _clearThumbnails();
+    });
+
+    _initThumbnailDocument(path);
+    _focusNode.requestFocus();
+
+    // Syncfusion Windows doit terminer la fermeture native de l'ancien
+    // document avant qu'une nouvelle instance ne soit créée.
+    Future<void>.delayed(const Duration(milliseconds: 120), () {
+      if (!mounted || switchToken != _viewerSwitchToken) return;
+      setState(() {
+        _showPdfViewer = true;
+      });
+    });
+  }
+
   void _search(String value) {
     if (value.trim().isEmpty) {
-      setState(() => _searchResult.clear());
+      setState(() {
+        _searchResult.clear();
+      });
       return;
     }
 
     _searchResult.clear();
     _searchResult = _pdfViewerController.searchText(value);
+
     _searchResult.addListener(() {
-      if (mounted) setState(() {});
+      if (mounted) {
+        setState(() {});
+      }
     });
   }
 
@@ -111,26 +317,29 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
     });
   }
 
-  // ==========================
-  // INFORMATIONS PDF
-  // ==========================
   void _showPdfInfo() {
     if (_pdfPath == null) return;
+    final file = File(_pdfPath!);
+
+    if (!file.existsSync()) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Le fichier PDF n’existe plus.')),
+      );
+      return;
+    }
+
     showDialog(
       context: context,
       builder: (context) {
-        final file = File(_pdfPath!);
-        final fileName = file.path.contains('/') ? file.path.split('/').last : file.path.split('\\').last;
-
         return AlertDialog(
           title: const Text("Informations du document"),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text("Nom : $fileName"),
+              Text("Nom : ${file.path.split(Platform.pathSeparator).last}"),
               const SizedBox(height: 10),
-              Text("Taille : ${(file.lengthSync() / 1024 / 1024).toStringAsFixed(2)} MB"),
+              Text("Taille : ${(file.lengthSync() / 1024 / 1024).toStringAsFixed(2)} MB")
             ],
           ),
           actions: [
@@ -140,119 +349,107 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
             )
           ],
         );
-      }
+      },
     );
   }
 
-  // ==========================
-  // IMPRESSION & IA
-  // ==========================
-  void _showAdvancedPrintMenu() {
+  void _goHome() {
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const HomeScreen()),
+      (route) => false,
+    );
+  }
+
+  int _safePageNumber() {
+    try {
+      final page = _pdfViewerController.pageNumber;
+      return page > 0 ? page : 1;
+    } catch (_) {
+      return 1;
+    }
+  }
+
+  void _printPdfPreview() {
     if (_pdfPath == null) return;
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (context) => DraggableScrollableSheet(
-        initialChildSize: 0.9,
-        minChildSize: 0.6,
-        maxChildSize: 0.95,
-        expand: false,
-        builder: (context, scrollController) => AdvancedPrintConsole(
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => PrintPreviewScreen(
           pdfPath: _pdfPath!,
-          currentPage: _pdfViewerController.pageNumber,
         ),
       ),
     );
   }
 
   void _showAIAssistant() {
-    if (_pdfPath == null) return;
+    if (_pdfPath == null || !_isDocumentLoaded) return;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => DraggableScrollableSheet(
-        initialChildSize: 0.85,
-        minChildSize: 0.5,
-        maxChildSize: 0.95,
-        expand: false,
-        builder: (context, controller) => Container(
-          decoration: BoxDecoration(
-            color: Theme.of(context).scaffoldBackgroundColor,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-          ),
-          child: AIAssistantConsole(
-            pdfPath: _pdfPath!,
-            currentPage: _pdfViewerController.pageNumber,
-            viewerController: _pdfViewerController,
-          ),
-        ),
-      ),
+      builder: (context) {
+        return DraggableScrollableSheet(
+          initialChildSize: 0.85,
+          minChildSize: 0.5,
+          maxChildSize: 0.95,
+          expand: false,
+          builder: (context, controller) {
+            return Container(
+              decoration: BoxDecoration(
+                color: Theme.of(context).scaffoldBackgroundColor,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(20),
+                ),
+              ),
+              child: AIAssistantConsole(
+                pdfPath: _pdfPath!,
+                currentPage: _safePageNumber(),
+                viewerController: _pdfViewerController,
+              ),
+            );
+          },
+        );
+      },
     );
   }
 
-  Future<void> _preparePageThumbnails() async {
-    if (_pdfPath == null) return;
-
-    try {
-      _drawerDocument?.close();
-      _drawerDocument = await px.PdfDocument.openFile(_pdfPath!);
-      final pageCount = _drawerDocument!.pagesCount;
-      _pageThumbnails.clear();
-      _pageThumbnails.addAll(List<Uint8List?>.filled(pageCount, null));
-
-      if (!mounted) return;
-      setState(() {
-        _drawerPageCount = pageCount;
-      });
-
-      for (int pageIndex = 1; pageIndex <= pageCount; pageIndex++) {
-        final page = await _drawerDocument!.getPage(pageIndex);
-        final image = await page.render(
-          width: (page.width * 0.25).clamp(100.0, 300.0),
-          height: (page.height * 0.25).clamp(140.0, 420.0),
-          format: px.PdfPageImageFormat.png,
-        );
-        await page.close();
-
-        if (!mounted) return;
-        setState(() {
-          _pageThumbnails[pageIndex - 1] = image?.bytes;
-        });
-      }
-    } catch (e) {
-      debugPrint('Thumbnail generation failed: $e');
-    }
-  }
-
-  // ==========================
-  // BUILD
-  // ==========================
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return Focus(
       focusNode: _focusNode,
       autofocus: true,
-      onKeyEvent: (FocusNode node, KeyEvent event) {
-        if (event is KeyDownEvent) {
-          if (event.logicalKey == LogicalKeyboardKey.keyP &&
-              (HardwareKeyboard.instance.isControlPressed || HardwareKeyboard.instance.isMetaPressed)) {
-            _showAdvancedPrintMenu();
-            return KeyEventResult.handled;
-          }
-          if (event.logicalKey == LogicalKeyboardKey.pageDown) {
-            _pdfViewerController.nextPage();
-            return KeyEventResult.handled;
-          }
-          if (event.logicalKey == LogicalKeyboardKey.pageUp) {
-            _pdfViewerController.previousPage();
-            return KeyEventResult.handled;
-          }
+      onKeyEvent: (node, event) {
+        if (event is KeyDownEvent &&
+            event.logicalKey == LogicalKeyboardKey.keyP &&
+            HardwareKeyboard.instance.isControlPressed) {
+          _printPdfPreview();
+          return KeyEventResult.handled;
         }
+
+        if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.pageDown) {
+          _navigatePage(forward: true);
+          return KeyEventResult.handled;
+        }
+
+        if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.pageUp) {
+          _navigatePage(forward: false);
+          return KeyEventResult.handled;
+        }
+
+        if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.arrowDown) {
+          _scrollViewer(down: true);
+          return KeyEventResult.handled;
+        }
+
+        if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.arrowUp) {
+          _scrollViewer(down: false);
+          return KeyEventResult.handled;
+        }
+
         return KeyEventResult.ignored;
       },
       child: Scaffold(
@@ -273,48 +470,63 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
                     const Icon(Icons.picture_as_pdf),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Text(
-                        _pdfPath == null
-                            ? "Lecteur PDF"
-                            : (_pdfPath!.contains('/') ? _pdfPath!.split('/').last : _pdfPath!.split('\\').last),
-                        overflow: TextOverflow.ellipsis,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _pdfPath == null
+                                ? "Lecteur PDF"
+                                : _pdfPath!.split(Platform.pathSeparator).last,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          if (_pdfPageCount != null)
+                            Text(
+                              'Page $_currentPage / ${_pdfPageCount!}',
+                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    color: Theme.of(context).colorScheme.primary,
+                                  ),
+                            ),
+                        ],
                       ),
-                    ),
-                    if (_pdfPath != null && _pageCount > 0) ...[
-                      const SizedBox(width: 12),
-                      Text(
-                        "$_currentPage / $_pageCount",
-                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                      ),
-                    ],
+                    )
                   ],
                 ),
           actions: [
+            IconButton(
+              icon: const Icon(Icons.home_outlined),
+              tooltip: 'Accueil',
+              onPressed: _goHome,
+            ),
             if (_isSearching && _searchResult.hasResult)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Center(
-                  child: Text(
-                    "${_searchResult.currentInstanceIndex}/${_searchResult.totalInstanceCount}",
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
+              Center(
+                child: Text(
+                  "${_searchResult.currentInstanceIndex}/${_searchResult.totalInstanceCount}",
                 ),
               ),
             if (_isSearching && _searchResult.hasResult)
-              IconButton(icon: const Icon(Icons.keyboard_arrow_up), onPressed: () => _searchResult.previousInstance()),
+              IconButton(
+                icon: const Icon(Icons.keyboard_arrow_up),
+                onPressed: () => _searchResult.previousInstance(),
+              ),
             if (_isSearching && _searchResult.hasResult)
-              IconButton(icon: const Icon(Icons.keyboard_arrow_down), onPressed: () => _searchResult.nextInstance()),
-            if (!_isSearching && _pdfPath != null) ...[
+              IconButton(
+                icon: const Icon(Icons.keyboard_arrow_down),
+                onPressed: () => _searchResult.nextInstance(),
+              ),
+            if (!_isSearching && _pdfPath != null)
               IconButton(
                 icon: const Icon(Icons.zoom_out),
                 tooltip: "Dézoomer",
-                onPressed: () {
-                  final newZoom = _pdfViewerController.zoomLevel - 0.25;
-                  _pdfViewerController.zoomLevel = newZoom < 0.20 ? 0.20 : newZoom;
-                }
+                onPressed: _isDocumentLoaded ? () => _changeZoom(-0.25) : null,
               ),
-              IconButton(icon: const Icon(Icons.zoom_in), tooltip: "Zoomer", onPressed: () => _pdfViewerController.zoomLevel += 0.25),
-            ],
+            if (!_isSearching && _pdfPath != null)
+              IconButton(
+                icon: const Icon(Icons.zoom_in),
+                tooltip: "Zoomer",
+                onPressed: _isDocumentLoaded ? () => _changeZoom(0.25) : null,
+              ),
             IconButton(
               icon: Icon(_isSearching ? Icons.close : Icons.search),
               tooltip: "Rechercher",
@@ -322,365 +534,395 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
                 if (_isSearching) {
                   _closeSearch();
                 } else {
-                  setState(() => _isSearching = true);
+                  setState(() {
+                    _isSearching = true;
+                  });
                 }
               },
             ),
             if (_pdfPath != null && !_isSearching)
-              IconButton(icon: const Icon(Icons.info_outline), tooltip: "Informations", onPressed: _showPdfInfo),
+              IconButton(
+                icon: const Icon(Icons.info_outline),
+                tooltip: "Informations",
+                onPressed: _showPdfInfo,
+              ),
             if (_pdfPath != null && !_isSearching)
-              IconButton(icon: const Icon(Icons.print), tooltip: "Imprimer (Ctrl+P)", onPressed: _showAdvancedPrintMenu),
-            IconButton(icon: const Icon(Icons.folder_open), tooltip: "Ouvrir PDF", onPressed: _pickPdf),
+              IconButton(
+                icon: const Icon(Icons.print),
+                tooltip: "Imprimer (Ctrl+P)",
+                onPressed: _printPdfPreview,
+              ),
+            IconButton(
+              icon: const Icon(Icons.folder_open),
+              tooltip: "Ouvrir PDF",
+              onPressed: _pickPdf,
+            )
           ],
         ),
-        drawer: _pdfPath != null ? Drawer(
-          child: Column(
-            children: [
-              DrawerHeader(
-                decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary),
-                child: Center(child: Text("Miniatures des pages", style: TextStyle(color: Theme.of(context).colorScheme.onPrimary, fontSize: 20))),
-              ),
-              Expanded(
-                child: _drawerPageCount == 0
-                    ? const Center(child: CircularProgressIndicator())
-                    : GridView.builder(
-                        padding: const EdgeInsets.all(8),
-                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          crossAxisSpacing: 8,
-                          mainAxisSpacing: 8,
-                          childAspectRatio: 0.75,
+
+        drawer: _pdfPath != null
+            ? Drawer(
+                child: Column(
+                  children: [
+                    const DrawerHeader(
+                      decoration: BoxDecoration(color: Colors.blue),
+                      child: Center(
+                        child: Text(
+                          "Miniatures des pages",
+                          style: TextStyle(color: Colors.white, fontSize: 20),
                         ),
-                        itemCount: _drawerPageCount,
-                        itemBuilder: (ctx, i) {
-                          return InkWell(
-                            onTap: () {
-                              _pdfViewerController.jumpToPage(i + 1);
-                              Navigator.pop(context);
-                            },
-                            child: Card(
-                              clipBehavior: Clip.hardEdge,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Expanded(
-                                    child: _pageThumbnails.length > i && _pageThumbnails[i] != null
-                                        ? Image.memory(
-                                            _pageThumbnails[i]!,
-                                            fit: BoxFit.cover,
-                                          )
-                                        : Container(
-                                            color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                                            child: const Center(child: CircularProgressIndicator()),
-                                          ),
-                                  ),
-                                  Padding(
-                                    padding: const EdgeInsets.all(8.0),
-                                    child: Text(
-                                      'Page ${i + 1}',
-                                      textAlign: TextAlign.center,
-                                      style: const TextStyle(fontWeight: FontWeight.bold),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
                       ),
+                    ),
+                    Expanded(
+                      child: _pdfPageCount != null
+                          ? GridView.builder(
+                              padding: const EdgeInsets.all(8),
+                              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: 3,
+                                crossAxisSpacing: 8,
+                                mainAxisSpacing: 8,
+                                childAspectRatio: 0.7,
+                              ),
+                              itemCount: _pdfPageCount!,
+                              itemBuilder: (ctx, index) {
+                                final pageNumber = index + 1;
+                                final future = _thumbnailForPage(pageNumber);
+                                return GestureDetector(
+                                  onTap: () async {
+                                    Navigator.pop(ctx);
+                                    await Future.delayed(
+                                      const Duration(milliseconds: 150),
+                                    );
+                                    _jumpToPdfPage(pageNumber);
+                                  },
+                                  child: FutureBuilder<Uint8List?>(
+                                    future: future,
+                                    builder: (context, snapshot) {
+                                      if (snapshot.hasData) {
+                                        return Image.memory(
+                                          snapshot.data!,
+                                          fit: BoxFit.cover,
+                                        );
+                                      }
+                                      return const Center(
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                );
+                              },
+                            )
+                          : const Center(
+                              child: Text("Chargement..."),
+                            ),
+                    )
+                  ],
+                ),
               )
+            : null,
+
+        // Nous enveloppons l'ensemble du contenu principal avec DropTarget pour intercepter les fichiers n'importe où
+        body: DropTarget(
+          onDragDone: (details) {
+            if (details.files.isNotEmpty) {
+              final droppedFile = details.files.first;
+              if (droppedFile.path.toLowerCase().endsWith('.pdf')) {
+                _loadNewPdf(droppedFile.path);
+              } else {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: const Text(
+                      "Format invalide. Veuillez déposer uniquement des fichiers PDF.",
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    backgroundColor: theme.colorScheme.error,
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
+              }
+            }
+          },
+          onDragEntered: (details) {
+            setState(() {
+              _isDragging = true;
+            });
+          },
+          onDragExited: (details) {
+            setState(() {
+              _isDragging = false;
+            });
+          },
+          child: Stack(
+            children: [
+              _pdfPath == null || !_showPdfViewer
+                  ? _emptyState()
+                  : SfPdfViewer.file(
+                      File(_pdfPath!),
+                      key: ValueKey('pdf-viewer-$_viewerSwitchToken'),
+                      controller: _pdfViewerController,
+                      onDocumentLoaded: (PdfDocumentLoadedDetails details) {
+                        if (mounted) {
+                          setState(() {
+                            _isDocumentLoaded = true;
+                            _pdfPageCount = details.document.pages.count;
+                            _currentPage = _pdfViewerController.pageNumber > 0
+                                ? _pdfViewerController.pageNumber
+                                : 1;
+                          });
+                        }
+                      },
+                      onPageChanged: (PdfPageChangedDetails details) {
+                        if (!mounted) return;
+                        setState(() => _currentPage = details.newPageNumber);
+                      },
+                      onDocumentLoadFailed: (PdfDocumentLoadFailedDetails details) {
+                        debugPrint("Erreur chargement PDF : ${details.error}");
+                      },
+                    ),
+              
+              // Un magnifique overlay d'importation globale qui apparaît quand l'utilisateur survole l'application avec son fichier PDF
+              if (_isDragging && _pdfPath != null)
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  color: theme.colorScheme.primary.withValues(alpha: 0.25),
+                  child: Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.surface,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: theme.colorScheme.primary,
+                          width: 3,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.15),
+                            blurRadius: 30,
+                            spreadRadius: 4,
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.download_rounded,
+                            size: 64,
+                            color: theme.colorScheme.primary,
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            "Déposez pour changer de PDF !",
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: theme.colorScheme.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
             ],
           ),
-        ) : null,
-        body: _pdfPath == null
-            ? _emptyState()
-            : SfPdfViewer.file(
-                File(_pdfPath!),
-                controller: _pdfViewerController,
-                onDocumentLoaded: (PdfDocumentLoadedDetails details) {
-                  if (!mounted) return;
-                  setState(() {
-                    _pageCount = _pdfViewerController.pageCount > 0 ? _pdfViewerController.pageCount : details.document.pages.count;
-                    _currentPage = _pdfViewerController.pageNumber > 0 ? _pdfViewerController.pageNumber : 1;
-                  });
-                  _preparePageThumbnails();
-                },
-              ),
-        floatingActionButton: _pdfPath != null 
-          ? FloatingActionButton.extended(
-              onPressed: _showAIAssistant,
-              icon: const Icon(Icons.auto_awesome),
-              label: const Text("Assistant IA"),
-              backgroundColor: Colors.blueAccent,
-              foregroundColor: Colors.white,
-            )
-          : null,
+        ),
+
+        floatingActionButton: _pdfPath != null
+            ? FloatingActionButton.extended(
+                onPressed: _isDocumentLoaded ? _showAIAssistant : null,
+                icon: _isDocumentLoaded
+                    ? const Icon(Icons.auto_awesome)
+                    : const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2,
+                        ),
+                      ),
+                label: Text(_isDocumentLoaded ? "Assistant IA" : "Chargement..."),
+                backgroundColor: _isDocumentLoaded ? Colors.blueAccent : Colors.grey,
+                foregroundColor: Colors.white,
+              )
+            : null,
       ),
     );
   }
 
   Widget _emptyState() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(Icons.picture_as_pdf, size: 90, color: Colors.grey),
-          const SizedBox(height: 20),
-          const Text("Aucun document PDF ouvert", style: TextStyle(fontSize: 18)),
-          const SizedBox(height: 20),
-          FilledButton.icon(
-            onPressed: _pickPdf,
-            icon: const Icon(Icons.folder_open),
-            label: const Text("Ouvrir un PDF"),
-          )
-        ],
-      ),
-    );
-  }
-}
-
-// =======================================================
-// CONSOLE D'IMPRESSION AVANCÉE 
-// =======================================================
-class AdvancedPrintConsole extends StatefulWidget {
-  final String pdfPath;
-  final int currentPage;
-
-  const AdvancedPrintConsole({
-    super.key,
-    required this.pdfPath,
-    required this.currentPage,
-  });
-
-  @override
-  State<AdvancedPrintConsole> createState() => _AdvancedPrintConsoleState();
-}
-
-class _AdvancedPrintConsoleState extends State<AdvancedPrintConsole> {
-  px.PdfDocument? _document;
-  int _pageCount = 0;
-  bool _loading = true;
-  bool _printing = false;
-
-  bool _color = true;
-  String _quality = "standard";
-  String _range = "all";
-  String _size = "A4";
-  String _orientation = "portrait";
-
-  final TextEditingController _pages = TextEditingController();
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    try {
-      _document = await px.PdfDocument.openFile(widget.pdfPath);
-      _pageCount = _document!.pagesCount;
-    } catch (e) {
-      debugPrint(e.toString());
-    }
-    if (mounted) {
-      setState(() => _loading = false);
-    }
-  }
-
-  @override
-  void dispose() {
-    _pages.dispose();
-    _document?.close();
-    super.dispose();
-  }
-
-  Future<px.PdfPageImage?> _preview() async {
-    if (_document == null) return null;
-    final page = await _document!.getPage(widget.currentPage);
-    double scale = _quality == "draft" ? 0.5 : (_quality == "high" ? 2.0 : 1.0);
-    final image = await page.render(
-      width: page.width * scale,
-      height: page.height * scale,
-      format: px.PdfPageImageFormat.png,
-    );
-    await page.close();
-    return image;
-  }
-
-  Set<int> _selectedPages() {
-    if (_range == "all") return { for (int i = 1; i <= _pageCount; i++) i };
-    if (_range == "current") return { widget.currentPage };
-
-    final result = <int>{};
-    for (final part in _pages.text.split(",")) {
-      if (part.contains("-")) {
-        final p = part.split("-");
-        final start = int.tryParse(p[0].trim()) ?? 1;
-        final end = int.tryParse(p[1].trim()) ?? _pageCount;
-        for (int i = start; i <= end; i++) {
-          if (i >= 1 && i <= _pageCount) result.add(i);
-        }
-      } else {
-        final page = int.tryParse(part.trim());
-        if (page != null && page >= 1 && page <= _pageCount) result.add(page);
-      }
-    }
-    return result;
-  }
-
-  Future<void> _print() async {
-    setState(() => _printing = true);
-
-    try {
-      File source = File(widget.pdfPath);
-      Uint8List bytes = await source.readAsBytes();
-
-      if (_range != "all") {
-        final document = sync_pdf.PdfDocument(inputBytes: bytes);
-        final pages = _selectedPages();
-        for (int i = document.pages.count - 1; i >= 0; i--) {
-          if (!pages.contains(i + 1)) document.pages.removeAt(i);
-        }
-        bytes = Uint8List.fromList(await document.save());
-        document.dispose();
-      }
-
-      PdfPageFormat format = PdfPageFormat.a4;
-      if (_size == "Letter") format = PdfPageFormat.letter;
-      if (_size == "Legal") format = PdfPageFormat.legal;
-      if (_orientation == "landscape") format = format.landscape;
-
-      final safeFileName = source.path.contains('/') ? source.path.split('/').last : source.path.split('\\').last;
-
-      if (mounted) Navigator.pop(context);
-
-      await Printing.layoutPdf(
-        name: safeFileName,
-        format: format,
-        onLayout: (PdfPageFormat f) async => bytes,
-      );
-
-    } catch (e) {
-      debugPrint("Erreur impression : $e");
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text("Impression PDF")),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: ListView(
-          children: [
-            _previewBox(),
-            const SizedBox(height: 25),
-            _section("Pages", Column(
+    final theme = Theme.of(context);
+    
+    // Détermination dynamique des couleurs selon les états de survol (Hover / Drag)
+    return SingleChildScrollView(
+      child: Center(
+        child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1200),
+          child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                RadioListTile(title: const Text("Toutes les pages"), value: "all", groupValue: _range, onChanged: (v) => setState(() => _range = v!)),
-                RadioListTile(title: Text("Page actuelle (${widget.currentPage})"), value: "current", groupValue: _range, onChanged: (v) => setState(() => _range = v!)),
-                RadioListTile(title: const Text("Pages personnalisées"), value: "custom", groupValue: _range, onChanged: (v) => setState(() => _range = v!)),
-                if (_range == "custom")
-                  TextField(controller: _pages, decoration: const InputDecoration(hintText: "Exemple : 1-3,5", border: OutlineInputBorder())),
-              ],
-            )),
-            const SizedBox(height: 20),
-            _section("Mise en page", Row(
-              children: [
-                Expanded(child: DropdownButtonFormField(
-                  initialValue: _size,
-                  items: ["A4", "Letter", "Legal"].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
-                  onChanged: (v) => setState(() => _size = v!),
-                )),
-                const SizedBox(width: 10),
-                Expanded(child: DropdownButtonFormField(
-                  initialValue: _orientation,
-                  items: const [
-                    DropdownMenuItem(value: "portrait", child: Text("Portrait")),
-                    DropdownMenuItem(value: "landscape", child: Text("Paysage")),
+                MouseRegion(
+                  onEnter: (_) => setState(() => _isHovering = true),
+                  onExit: (_) => setState(() => _isHovering = false),
+                  cursor: SystemMouseCursors.click,
+                  child: GestureDetector(
+                    onTap: _pickPdf,
+                    child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOutCubic,
+                width: double.infinity,
+                constraints: const BoxConstraints(minHeight: 520),
+                padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 32),
+                decoration: BoxDecoration(
+                  color: (_isHovering || _isDragging)
+                      ? theme.colorScheme.primaryContainer
+                      : theme.colorScheme.surface,
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(
+                    color: (_isHovering || _isDragging)
+                        ? theme.colorScheme.primary
+                        : theme.colorScheme.outlineVariant,
+                    width: (_isHovering || _isDragging) ? 2 : 1,
+                  ),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Icône de grande taille animée par survol / drag
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      curve: Curves.easeOutCubic,
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: Colors.transparent,
+                      ),
+                      child: AnimatedScale(
+                        duration: const Duration(milliseconds: 200),
+                        scale: _isDragging ? 1.25 : (_isHovering ? 1.1 : 1.0),
+                        child: Icon(
+                          _isDragging
+                              ? Icons.file_download_outlined
+                              : Icons.picture_as_pdf_outlined,
+                          size: 64,
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    
+                    // Titre dynamique
+                    Text(
+                      _isDragging ? 'Déposez le fichier ici !' : 'Ouvrir un PDF',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    
+                    // Sous-titre dynamique
+                    Text(
+                      _isDragging 
+                          ? 'Relâchez le bouton pour ouvrir instantanément le document.'
+                          : 'Glissez-déposez votre fichier ici ou cliquez pour parcourir vos fichiers',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    SizedBox(
+                      height: 38,
+                      child: FilledButton(
+                        onPressed: _pickPdf,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: theme.colorScheme.primary,
+                          foregroundColor: theme.colorScheme.onPrimary,
+                          padding: const EdgeInsets.symmetric(horizontal: 22),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(22),
+                          ),
+                        ),
+                        child: const Text(
+                          'Sélectionner un fichier',
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      'Ou glissez-déposez un PDF depuis votre ordinateur',
+                      style: TextStyle(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: 10,
+                      ),
+                    ),
                   ],
-                  onChanged: (v) => setState(() => _orientation = v!),
-                ))
+                  ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                _recentPdfsSection(theme),
               ],
-            )),
-            const SizedBox(height: 20),
-            _section("Qualité", Column(
-              children: [
-                SwitchListTile(title: const Text("Aperçu en couleur"), value: _color, onChanged: (v) => setState(() => _color = v)),
-                DropdownButtonFormField(
-                  initialValue: _quality,
-                  items: const [
-                    DropdownMenuItem(value: "draft", child: Text("Brouillon")),
-                    DropdownMenuItem(value: "standard", child: Text("Standard")),
-                    DropdownMenuItem(value: "high", child: Text("Haute qualité")),
-                  ],
-                  onChanged: (v) => setState(() => _quality = v!),
-                )
-              ],
-            )),
-            const SizedBox(height: 30),
-            FilledButton.icon(
-              icon: _printing 
-                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                  : const Icon(Icons.print),
-              label: Text(_printing ? "Préparation..." : "Imprimer"),
-              onPressed: _printing ? null : _print,
-            )
-          ],
+            ),
+        ),
         ),
       ),
     );
   }
 
-  Widget _section(String title, Widget child) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-            child,
-          ],
-        ),
-      ),
-    );
-  }
+  Widget _recentPdfsSection(ThemeData theme) {
+    return FutureBuilder<List<HistoryItem>>(
+      future: _recentPdfsFuture,
+      builder: (context, snapshot) {
+        final recent = snapshot.data ?? const <HistoryItem>[];
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const SizedBox(
+            height: 24,
+            width: 24,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          );
+        }
+        if (recent.isEmpty) return const SizedBox.shrink();
 
-  Widget _previewBox() {
-    Widget previewImage = FutureBuilder<px.PdfPageImage?>(
-      future: _preview(),
-      builder: (c, s) {
-        if (!s.hasData) return const Center(child: CircularProgressIndicator());
-        return Image.memory(s.data!.bytes, fit: BoxFit.contain);
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'PDF récemment utilisés',
+                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 6),
+              ...recent.map(
+                (item) => Material(
+                  color: Colors.transparent,
+                  child: ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.picture_as_pdf, color: theme.colorScheme.primary),
+                    title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    subtitle: Text(item.operation, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    onTap: () => _loadNewPdf(item.path),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
       },
-    );
-
-    if (!_color) {
-      previewImage = ColorFiltered(
-        colorFilter: const ColorFilter.matrix(<double>[
-          0.2126, 0.7152, 0.0722, 0, 0,
-          0.2126, 0.7152, 0.0722, 0, 0,
-          0.2126, 0.7152, 0.0722, 0, 0,
-          0,      0,      0,      1, 0,
-        ]),
-        child: previewImage,
-      );
-    }
-
-    return Center(
-      child: Container(
-        height: _orientation == 'portrait' ? 250 : 180,
-        width: _orientation == 'portrait' ? 180 : 250,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(8),
-          boxShadow: const [BoxShadow(blurRadius: 10, color: Colors.black26)]
-        ),
-        child: _loading ? const Center(child: CircularProgressIndicator()) : previewImage,
-      ),
     );
   }
 }

@@ -4,7 +4,9 @@
 
 list(APPEND FLUTTER_PLUGIN_LIST
   connectivity_plus
+  desktop_drop
   file_selector_windows
+  flutter_tts
   local_auth_windows
   pdfx
   permission_handler_windows

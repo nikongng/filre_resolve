@@ -3,6 +3,7 @@ import 'package:pdfx/pdfx.dart';
 import 'package:path_provider/path_provider.dart';
 import '../database/db_helper.dart';
 import '../models/history_item.dart';
+import 'package:path/path.dart' as p;
 
 class PdfToImageService {
   /// Convertit chaque page d'un PDF en image PNG.
@@ -28,7 +29,7 @@ class PdfToImageService {
         );
 
         if (pageImage != null) {
-          final file = File('${directory.path}/pdf_page_${DateTime.now().millisecondsSinceEpoch}_$i.png');
+          final file = File(p.join(directory.path, 'pdf_page_${DateTime.now().millisecondsSinceEpoch}_$i.png'));
           await file.writeAsBytes(pageImage.bytes);
           generatedPaths.add(file.path);
         }

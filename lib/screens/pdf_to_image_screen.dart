@@ -17,12 +17,12 @@ class _PdfToImageScreenState extends State<PdfToImageScreen> {
   final PdfToImageService _service = PdfToImageService();
 
   Future<void> _pickPdf() async {
-    FilePickerResult? result = await FilePicker.platform.pickFiles(
+    FilePickerResult? result = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['pdf'],
     );
 
-    if (result != null && result.files.single.path != null) {
+    if (result != null && result.files.single.path != null && mounted) {
       setState(() {
         _selectedPdfPath = result.files.single.path;
         _imagePaths.clear();
@@ -36,7 +36,7 @@ class _PdfToImageScreenState extends State<PdfToImageScreen> {
     setState(() => _isProcessing = true);
     
     final paths = await _service.convertPdfToImages(_selectedPdfPath!);
-    
+    if (!mounted) return;
     setState(() {
       _imagePaths = paths;
       _isProcessing = false;
@@ -49,9 +49,12 @@ class _PdfToImageScreenState extends State<PdfToImageScreen> {
       appBar: AppBar(title: const Text('PDF vers Images')),
       body: Column(
         children: [
-          ListTile(
-            title: Text(_selectedPdfPath != null ? 'Fichier : ${_selectedPdfPath!.split('/').last}' : 'Aucun fichier sélectionné'),
-            trailing: IconButton(onPressed: _pickPdf, icon: const Icon(Icons.file_upload)),
+          Material(
+            color: Theme.of(context).colorScheme.surface,
+            child: ListTile(
+              title: Text(_selectedPdfPath != null ? 'Fichier : ${_selectedPdfPath!.split('/').last}' : 'Aucun fichier sélectionné'),
+              trailing: IconButton(onPressed: _pickPdf, icon: const Icon(Icons.file_upload)),
+            ),
           ),
           if (_selectedPdfPath != null)
             FilledButton(

@@ -5,6 +5,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:path_provider/path_provider.dart';
 import '../database/db_helper.dart';
 import '../models/history_item.dart';
+import 'package:path/path.dart' as p;
 
 class ImageService {
   /// Convertit une liste d'images en un seul fichier PDF.
@@ -21,6 +22,9 @@ class ImageService {
       // 2. Traitement de chaque image
       for (String path in imagePaths) {
         final File file = File(path);
+        if (await file.length() > 32 * 1024 * 1024) {
+          throw FileSystemException('Image trop volumineuse (limite : 32 Mo)', path);
+        }
         final Uint8List bytes = await file.readAsBytes();
         
         // Chargement de l'image en mémoire pour le package PDF
@@ -45,7 +49,7 @@ class ImageService {
       // 4. Détermination du dossier de sauvegarde local
       final Directory appDocDir = await getApplicationDocumentsDirectory();
       final String fileName = 'PhotoToPdf_${DateTime.now().millisecondsSinceEpoch}.pdf';
-      final String outputPath = '${appDocDir.path}/$fileName';
+      final String outputPath = p.join(appDocDir.path, fileName);
       
       // 5. Sauvegarde du fichier final sur l'appareil
       final File outFile = File(outputPath);

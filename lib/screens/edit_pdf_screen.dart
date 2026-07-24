@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -7,6 +8,7 @@ import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 
 import '../models/pdf_edit_style.dart';
 import '../services/edit_pdf_service.dart';
+import '../services/pdf_file_guard.dart';
 
 
 
@@ -85,13 +87,13 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
 
 
     final result =
-    await FilePicker.platform.pickFiles(
+    await FilePicker.pickFiles(
 
       type: FileType.custom,
 
       allowedExtensions: ['pdf'],
 
-      withData:true,
+      withData: false,
 
     );
 
@@ -104,16 +106,46 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
     final file =
     result.files.single;
 
+    if (file.path != null) {
+      try {
+        await PdfFileGuard.ensureReadable(file.path!);
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+        }
+        return;
+      }
+    } else if ((file.bytes?.length ?? 0) > PdfFileGuard.maxInMemoryBytes) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('PDF trop volumineux pour être chargé sur cet appareil.')),
+        );
+      }
+      return;
+    }
+
+    if (file.path == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Impossible d’accéder au chemin du PDF.')),
+        );
+      }
+      return;
+    }
+
+    final pdfBytes = file.bytes ?? await File(file.path!).readAsBytes();
 
 
+
+    if (!mounted) return;
     setState(() {
 
 
       _pdfPath = file.path;
 
-      _pdfBytes = file.bytes;
+      _pdfBytes = pdfBytes;
 
-      _previewBytes = file.bytes;
+      _previewBytes = pdfBytes;
 
       _selectedStyle = null;
 
@@ -180,6 +212,7 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
 
 
 
+    if (!mounted) return;
     setState(() {
 
       _textLines = lines;
@@ -430,6 +463,7 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
 
 
 
+    if (!mounted) return;
     setState(() {
 
       _previewBytes = bytes;
@@ -488,18 +522,13 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
 
 
 
-    setState(() {
-
-      _processing=false;
-
-    });
-
-
-
-
     if(!mounted) {
       return;
     }
+
+    setState(() {
+      _processing=false;
+    });
 
 
 
@@ -589,7 +618,9 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
 
 
 
-          ListTile(
+          Material(
+            color: Theme.of(context).colorScheme.surface,
+            child: ListTile(
 
 
             leading:
@@ -619,6 +650,7 @@ class _EditPdfScreenState extends State<EditPdfScreen> {
             onTap:_pickPdf,
 
 
+            ),
           ),
 
 

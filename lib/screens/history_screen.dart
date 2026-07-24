@@ -22,8 +22,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 
   Future<void> _refreshHistory() async {
+    if (!mounted) return;
     setState(() => _isLoading = true);
     final data = await DatabaseHelper.instance.getAllHistory();
+    if (!mounted) return;
     setState(() {
       _history = data;
       _isLoading = false;
@@ -32,6 +34,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   Future<void> _deleteItem(int id) async {
     await DatabaseHelper.instance.deleteHistory(id);
+    if (!mounted) return;
     _refreshHistory();
   }
 

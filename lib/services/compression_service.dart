@@ -7,6 +7,8 @@ import 'package:image/image.dart' as img;
 import 'package:path_provider/path_provider.dart';
 import '../database/db_helper.dart';
 import '../models/history_item.dart';
+import 'pdf_file_guard.dart';
+import 'package:path/path.dart' as p;
 
 class CompressionService {
   
@@ -14,6 +16,7 @@ class CompressionService {
   /// Recommandé pour les documents textes/vectoriels (sans perte de qualité).
   Future<String?> compressPdf(String inputPath) async {
     try {
+      await PdfFileGuard.ensureReadable(inputPath);
       final File file = File(inputPath);
       final Uint8List bytes = await file.readAsBytes();
       
@@ -22,7 +25,7 @@ class CompressionService {
 
       final Directory appDocDir = await getApplicationDocumentsDirectory();
       final String fileName = 'Compressed_Std_${DateTime.now().millisecondsSinceEpoch}.pdf';
-      final String outputPath = '${appDocDir.path}/$fileName';
+      final String outputPath = p.join(appDocDir.path, fileName);
       
       final File outFile = File(outputPath);
       await outFile.writeAsBytes(await document.save());
@@ -82,7 +85,7 @@ class CompressionService {
       // 3. Sauvegarde du fichier final compressé
       final Directory appDocDir = await getApplicationDocumentsDirectory();
       final String fileName = 'Compressed_Extreme_${DateTime.now().millisecondsSinceEpoch}.pdf';
-      final String outputPath = '${appDocDir.path}/$fileName';
+      final String outputPath = p.join(appDocDir.path, fileName);
       
       final File outFile = File(outputPath);
       await outFile.writeAsBytes(await outputDoc.save());
@@ -99,6 +102,7 @@ class CompressionService {
   /// Retire toute compression de la structure interne du PDF (Gonfle la taille).
   Future<String?> decompressPdf(String inputPath) async {
     try {
+      await PdfFileGuard.ensureReadable(inputPath);
       final File file = File(inputPath);
       final Uint8List bytes = await file.readAsBytes();
       
@@ -107,7 +111,7 @@ class CompressionService {
 
       final Directory appDocDir = await getApplicationDocumentsDirectory();
       final String fileName = 'Decompressed_${DateTime.now().millisecondsSinceEpoch}.pdf';
-      final String outputPath = '${appDocDir.path}/$fileName';
+      final String outputPath = p.join(appDocDir.path, fileName);
       
       final File outFile = File(outputPath);
       await outFile.writeAsBytes(await document.save());

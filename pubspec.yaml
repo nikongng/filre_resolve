@@ -22,23 +22,27 @@ dependencies:
   # -----------------------------
   # Gestion des fichiers
   # -----------------------------
-  file_picker: ^10.3.2
+  file_picker: ^12.0.0-beta.7
+  camera: ^0.10.0+1
   open_filex: ^4.7.0
-  share_plus: ^11.1.0
+  share_plus: ^13.2.1
 
   # -----------------------------
   # Manipulation des PDF
   # -----------------------------
-  syncfusion_flutter_pdf: ^30.2.7
-  syncfusion_flutter_pdfviewer: ^30.2.7
+  syncfusion_flutter_pdf: ^34.1.32
+  syncfusion_flutter_pdfviewer: ^34.1.32
   pdf: ^3.11.3
   printing: ^5.14.2
   pdfx: ^2.9.2
-
+  flutter_tts: ^4.2.0
+  desktop_drop: ^0.6.0
   # -----------------------------
   # Images
   # -----------------------------
   image: ^4.5.4
+  opencv_dart: ^2.2.1+4
+  dartcv4: ^2.2.1
   image_picker: ^1.2.0
   flutter_image_compress: ^2.4.0
   crop_your_image: ^2.0.0
@@ -106,3 +110,17 @@ flutter_icons:
   adaptive_icon_background: "#FFFFFF"
   adaptive_icon_foreground: "assets/icons/app_icon.png"
   remove_alpha: false
+
+hooks:
+  user_defines:
+    dartcv4:
+      # Visual Studio 18 is newer than the CMake version on this machine.
+      # Explicitly use Ninja so dartcv4 does not fall back to NMake while
+      # requesting the Visual Studio-only `-A x64` flag.
+      windows:
+        generator: Ninja
+      include_modules:
+        - imgproc
+        - imgcodecs
+        - calib3d
+        - photo

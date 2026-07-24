@@ -6,253 +6,138 @@ class AboutScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('À propos'),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 20.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Card(
-              elevation: 3,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-              child: Padding(
-                padding: const EdgeInsets.all(20.0),
-                child: Row(
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(18),
-                      child: Image.asset(
-                        'assets/icons/app_icon.png',
-                        width: 72,
-                        height: 72,
-                        fit: BoxFit.cover,
+      appBar: AppBar(title: const Text('À propos')),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          Center(
+            child: Image.asset(
+              'assets/icons/app_icon.png',
+              width: 84,
+              height: 84,
+              fit: BoxFit.cover,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'File Resolve',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: colors.primary,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Des outils simples pour travailler avec vos PDF.',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyLarge,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Version 1.0.0',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall,
+          ),
+          const SizedBox(height: 28),
+          _sectionTitle(context, 'Ce que vous pouvez faire'),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _buildBadge(context, 'Fusionner', Icons.merge_type),
+              _buildBadge(context, 'Convertir', Icons.transform),
+              _buildBadge(context, 'OCR', Icons.text_snippet),
+              _buildBadge(context, 'Compresser', Icons.compress),
+              _buildBadge(context, 'Protéger', Icons.lock_outline),
+              _buildBadge(context, 'Modifier', Icons.edit_outlined),
+            ],
+          ),
+          const SizedBox(height: 28),
+          _sectionTitle(context, 'Développeur'),
+          const SizedBox(height: 10),
+          Card(
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 28,
+                        backgroundColor: colors.primaryContainer,
+                        backgroundImage: const AssetImage('assets/icons/dev.jpeg'),
                       ),
-                    ),
-                    const SizedBox(width: 18),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'file resolve',
-                            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: colorScheme.primary,
-                                ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'L’application tout-en-un pour gérer, convertir, sécuriser et optimiser vos documents PDF.',
-                            style: Theme.of(context).textTheme.bodyLarge,
-                          ),
-                          const SizedBox(height: 12),
-                          Chip(
-                            label: const Text('Version 1.0.0+1'),
-                            backgroundColor: colorScheme.primaryContainer,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text('À propos de l’application', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 12),
-            Text(
-              'file resolve vous aide à manipuler vos fichiers PDF rapidement, même hors ligne. L’interface a été conçue pour rester simple tout en offrant des outils puissants comme l’OCR, la fusion, la conversion et la protection. ',
-              style: Theme.of(context).textTheme.bodyLarge,
-            ),
-            const SizedBox(height: 24),
-            Text('Fonctionnalités principales', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: [
-                _buildBadge('Fusion de PDF', Icons.merge_type, context),
-                _buildBadge('Image → PDF', Icons.image, context),
-                _buildBadge('OCR hors-ligne', Icons.text_snippet, context),
-                _buildBadge('Compression', Icons.compress, context),
-                _buildBadge('Sécurité', Icons.lock, context),
-                _buildBadge('Modification de PDF', Icons.edit, context),
-                _buildBadge('Historique', Icons.folder, context),
-              ],
-            ),
-            const SizedBox(height: 24),
-            Text('Développeur', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 12),
-            Card(
-              elevation: 1,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              child: Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 64,
-                          height: 64,
-                          decoration: BoxDecoration(
-                            color: colorScheme.primaryContainer,
-                            shape: BoxShape.circle,
-                          ),
-                          child: ClipOval(
-                            child: Image.asset(
-                              'assets/icons/dev.jpeg',
-                              width: 64,
-                              height: 64,
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) => Icon(
-                                Icons.person,
-                                color: colorScheme.onPrimaryContainer,
-                                size: 36,
-                              ),
-                            ),
-                          ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          'PUNGA Nicolas',
+                          style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                         ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: const [
-                              Text('PUNGA Nicolas', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                              SizedBox(height: 6),
-                              Text('Développeur passionné de solutions digitales et d’outils de productivité. Je crée des applications pratiques, robustes et intuitives.'),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    const Divider(),
-                    const SizedBox(height: 12),
-                    _buildContactRow(
-                      context,
-                      Icons.email,
-                      'ngwamashi495@gmail.com',
-                      'mailto:ngwamashi495@gmail.com',
-                    ),
-                    const SizedBox(height: 10),
-                    _buildContactRow(
-                      context,
-                      Icons.phone,
-                      '+243 97 959 33 84',
-                      'tel:+243 97 959 33 84',
-                    ),
-                    const SizedBox(height: 10),
-                    _buildContactRow(
-                      context,
-                      Icons.link,
-                      'linkedin.com/in/nicolaspunga',
-                      'https://www.linkedin.com/in/ir-ng-6068651a2',
-                    ),
-                    const SizedBox(height: 10),
-                    _buildContactRow(
-                      context,
-                      Icons.web,
-                      'nicolaspunga.dev',
-                      'https://mhub-c05a2.web.app/',
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-            Text('Compatibilité', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 12),
-            Card(
-              elevation: 0,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              color: colorScheme.surfaceContainerHighest,
-              child: Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Row(
-                  children: [
-                    Icon(Icons.devices, color: colorScheme.primary),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'Compatible Windows Desktop, Android et iOS, avec un design responsive pour une utilisation fluide sur tous vos appareils.',
-                        style: Theme.of(context).textTheme.bodyMedium,
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  const Divider(height: 1),
+                  _buildContactRow(context, Icons.email_outlined, 'ngwamashi495@gmail.com', 'mailto:ngwamashi495@gmail.com'),
+                  _buildContactRow(context, Icons.phone_outlined, '+243 97 959 33 84', 'tel:+243 97 959 33 84'),
+                  _buildContactRow(context, Icons.link, 'LinkedIn', 'https://www.linkedin.com/in/ir-ng-6068651a2'),
+                ],
               ),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFeatureItem(String label, IconData icon) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4.0),
-      child: Row(
-        children: [
-          Icon(icon, size: 20, color: Colors.grey[700]),
-          const SizedBox(width: 10),
-          Text(label),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBadge(String label, IconData icon, BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: colorScheme.primaryContainer.withValues(alpha: 0.18),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 18, color: colorScheme.primary),
-          const SizedBox(width: 8),
-          Text(label, style: Theme.of(context).textTheme.bodyMedium),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildContactRow(BuildContext context, IconData icon, String text, String url) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return InkWell(
-      onTap: () => _launchUrl(url),
-      child: Row(
-        children: [
-          Icon(icon, size: 18, color: colorScheme.primary),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              text,
-              style: TextStyle(
-                fontSize: 14,
-                color: colorScheme.primary,
-                decoration: TextDecoration.underline,
-              ),
-            ),
+          ),
+          const SizedBox(height: 20),
+          Text(
+            'Merci d’utiliser File Resolve.',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
           ),
         ],
       ),
     );
   }
 
-  Future<void> _launchUrl(String url) async {
+  Widget _sectionTitle(BuildContext context, String title) {
+    return Text(
+      title,
+      style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+    );
+  }
+
+  Widget _buildBadge(BuildContext context, String label, IconData icon) {
+    final colors = Theme.of(context).colorScheme;
+    return Chip(
+      avatar: Icon(icon, size: 18, color: colors.primary),
+      label: Text(label),
+      side: BorderSide.none,
+      backgroundColor: colors.primaryContainer.withValues(alpha: 0.35),
+    );
+  }
+
+  Widget _buildContactRow(BuildContext context, IconData icon, String label, String url) {
+    final colors = Theme.of(context).colorScheme;
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      dense: true,
+      leading: Icon(icon, color: colors.primary),
+      title: Text(label),
+      onTap: () => _launchUrl(context, url),
+    );
+  }
+
+  Future<void> _launchUrl(BuildContext context, String url) async {
     final uri = Uri.parse(url);
-    if (!await launchUrl(uri)) {
-      throw Exception('Impossible d’ouvrir le lien : $url');
+    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!opened && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Impossible d’ouvrir ce lien.')),
+      );
     }
   }
 }
